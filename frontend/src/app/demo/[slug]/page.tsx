@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { BrandShieldIcon, CheckIcon } from "@/components/icons";
 import { startSsoLogin } from "@/lib/pkce";
 
 export default function DemoModulePage() {
@@ -24,42 +25,95 @@ export default function DemoModulePage() {
 
   if (!checked || !claims) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-neutral-50">
-        <p className="text-sm text-neutral-600">
-          Redirecting to Nal IAM SSO for <span className="font-mono">{slug}</span>...
-        </p>
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm text-slate-600">
+          Initiating OIDC PKCE handshake for{" "}
+          <span className="font-mono font-medium text-slate-900">{slug}</span>...
+        </div>
       </main>
     );
   }
 
+  const summaryRows: Array<[string, string]> = [
+    ["Subject (sub)", String(claims.sub ?? "-")],
+    ["Email", String(claims.email ?? "-")],
+    ["Name", String(claims.name ?? "-")],
+    ["Module (aud)", String(claims.module ?? "-")],
+    ["Access Level", String(claims.access_level ?? "-")],
+    [
+      "Roles",
+      Array.isArray(claims.roles) ? claims.roles.join(", ") : String(claims.roles ?? "-"),
+    ],
+  ];
+
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <div className="rounded-xl border border-emerald-200 bg-white p-6 shadow-xs">
-        <div className="flex items-center justify-between">
-          <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-            SSO Authenticated Module
-          </span>
-          <Link href="/" className="text-xs text-neutral-600 hover:underline">
+    <main className="min-h-screen bg-slate-50 px-4 py-10">
+      <div className="mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <BrandShieldIcon className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-semibold text-slate-900">{slug}</h1>
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                  <CheckIcon className="h-3 w-3" />
+                  OIDC Verified
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                Target module authenticated via Nal Identity SSO
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
             Back to Portal
           </Link>
         </div>
-        <h1 className="mt-3 text-xl font-semibold text-neutral-900">{slug}</h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          Verified OIDC claims issued by Nal IAM:
-        </p>
-        <pre className="mt-4 overflow-x-auto rounded-lg bg-neutral-900 p-4 text-xs text-neutral-100">
-          {JSON.stringify(claims, null, 2)}
-        </pre>
-        <button
-          onClick={() => {
-            sessionStorage.removeItem(`module_session:${slug}`);
-            const callback = `${window.location.origin}/demo/${slug}/callback`;
-            void startSsoLogin(slug, callback);
-          }}
-          className="mt-4 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-        >
-          Re-authenticate via SSO
-        </button>
+
+        <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+          {summaryRows.map(([k, v]) => (
+            <div
+              key={k}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"
+            >
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                {k}
+              </dt>
+              <dd className="mt-0.5 truncate font-mono text-xs font-medium text-slate-900">
+                {v}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-5">
+          <div className="mb-1.5 text-xs font-medium text-slate-600">
+            Raw Verified OIDC Claims
+          </div>
+          <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-900 p-4 font-mono text-xs text-slate-100">
+            {JSON.stringify(claims, null, 2)}
+          </pre>
+        </div>
+
+        <div className="mt-5 flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem(`module_session:${slug}`);
+              const callback = `${window.location.origin}/demo/${slug}/callback`;
+              void startSsoLogin(slug, callback);
+            }}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Re-authenticate via SSO
+          </button>
+        </div>
       </div>
     </main>
   );

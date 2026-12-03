@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -143,5 +144,13 @@ export class AdminController {
   @Get('audit-logs')
   listAuditLogs() {
     return this.adminService.listAuditLogs();
+  }
+
+  @Get('evaluate')
+  evaluate(
+    @Query('userId') userId: string,
+    @Query('moduleId') moduleId: string,
+  ) {
+    return this.adminService.evaluateAccess(userId, moduleId);
   }
 }

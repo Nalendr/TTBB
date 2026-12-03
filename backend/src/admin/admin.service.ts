@@ -5,12 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { hashPassword } from '../auth/crypto.util';
-import { AccessLevel } from '../iam/policy.service';
+import { AccessLevel, PolicyService } from '../iam/policy.service';
 import { InfraService } from '../infra.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly infra: InfraService) {}
+  constructor(
+    private readonly infra: InfraService,
+    private readonly policy: PolicyService,
+  ) {}
 
   async listUsers() {
     const res = await this.infra.pg.query(
@@ -333,5 +336,12 @@ export class AdminService {
        LIMIT 100`,
     );
     return res.rows;
+  }
+
+  evaluateAccess(userId: string, moduleId: string) {
+    if (!userId || !moduleId) {
+      throw new BadRequestException('userId and moduleId are required');
+    }
+    return this.policy.explainAccess(userId, moduleId);
   }
 }

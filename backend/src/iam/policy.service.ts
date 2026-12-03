@@ -204,4 +204,64 @@ export class PolicyService {
       }),
     }));
   }
+
+  async explainAccess(userId: string, moduleId: string) {
+    const [userRes, modRes, ruleRes, rbacRes] = await Promise.all([
+      this.infra.pg.query<{
+        id: string;
+        email: string;
+        name: string;
+        is_active: boolean;
+      }>('SELECT id, email, name, is_active FROM users WHERE id = $1', [
+        userId,
+      ]),
+      this.infra.pg.query<ModuleRecord>(
+        `SELECT id, slug, name, description, base_url, redirect_uris, is_active
+         FROM modules WHERE id = $1`,
+        [moduleId],
+      ),
+      this.infra.pg.query<{
+        effect: 'ALLOW' | 'DENY';
+        access_level: AccessLevel;
+        reason: string;
+        expires_at: Date | null;
+      }>(
+        `SELECT effect, access_level, reason, expires_at
+         FROM user_module_rules
+         WHERE user_id = $1 AND module_id = $2`,
+        [userId, moduleId],
+      ),
+      this.infra.pg.query<{ role_name: string; access_level: AccessLevel }>(
+        `SELECT r.name AS role_name, rmp.access_level
+         FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+         JOIN role_module_permissions rmp ON rmp.role_id = ur.role_id
+         WHERE ur.user_id = $1 AND rmp.module_id = $2
+         ORDER BY r.name ASC`,
+        [userId, moduleId],
+      ),
+    ]);
+
+    const user = userRes.rows[0] ?? null;
+    const mod = modRes.rows[0] ?? null;
+    const rule = ruleRes.rows[0] ?? null;
+    const isExpired = Boolean(
+      rule?.expires_at && new Date(rule.expires_at).getTime() <= Date.now(),
+    );
+
+    const decision = resolvePolicy({
+      userActive: Boolean(user?.is_active),
+      moduleActive: Boolean(mod?.is_active),
+      customRule: rule,
+      roleAccessLevels: rbacRes.rows.map((r) => r.access_level),
+    });
+
+    return {
+      user,
+      module: mod,
+      customRule: rule ? { ...rule, is_expired: isExpired } : null,
+      matchedRoles: rbacRes.rows,
+      decision,
+    };
+  }
 }

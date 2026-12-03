@@ -72,13 +72,15 @@ function CallbackHandler() {
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-neutral-50 p-6">
-        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6">
-          <h1 className="text-base font-semibold text-red-700">SSO Error</h1>
-          <p className="mt-2 text-sm text-neutral-600">{error}</p>
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6">
+          <h1 className="text-base font-semibold text-red-700">
+            SSO Token Exchange Failed
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">{error}</p>
           <Link
             href="/"
-            className="mt-4 inline-block rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white"
+            className="mt-4 inline-block rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
           >
             Back to Portal
           </Link>
@@ -88,15 +90,23 @@ function CallbackHandler() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50">
-      <p className="text-sm text-neutral-600">Exchanging SSO authorization code...</p>
+    <main className="flex min-h-screen items-center justify-center bg-slate-50">
+      <p className="text-sm text-slate-600">
+        Verifying PKCE authorization code...
+      </p>
     </main>
   );
 }
 
 export default function DemoCallbackPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-neutral-500">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+          Loading...
+        </div>
+      }
+    >
       <CallbackHandler />
     </Suspense>
   );
