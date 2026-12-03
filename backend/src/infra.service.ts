@@ -97,6 +97,20 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
         detail JSONB NOT NULL DEFAULT '{}',
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+
+      CREATE TABLE IF NOT EXISTS access_requests (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        module_id UUID NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+        requested_level TEXT NOT NULL DEFAULT 'read' CHECK (requested_level IN ('read', 'write', 'admin')),
+        reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+        reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        review_note TEXT NOT NULL DEFAULT '',
+        expires_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        reviewed_at TIMESTAMPTZ
+      );
     `);
 
     const keyCount = await this.pg.query<{ count: string }>(

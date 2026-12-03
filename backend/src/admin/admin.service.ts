@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuthService } from '../auth/auth.service';
 import { hashPassword } from '../auth/crypto.util';
 import { AccessLevel, PolicyService } from '../iam/policy.service';
 import { InfraService } from '../infra.service';
@@ -13,6 +14,7 @@ export class AdminService {
   constructor(
     private readonly infra: InfraService,
     private readonly policy: PolicyService,
+    private readonly authService: AuthService,
   ) {}
 
   async listUsers() {
@@ -87,12 +89,39 @@ export class AdminService {
     );
     if (res.rowCount === 0) throw new NotFoundException('User not found');
     const updated = res.rows[0];
+    if (!isActive) {
+      await this.authService.revokeUserSessions(userId);
+    }
     await this.infra.recordAudit(actorId, 'USER_STATUS_UPDATED', null, {
       targetUserId: userId,
       targetEmail: updated.email,
       isActive,
     });
     return { id: updated.id, is_active: updated.is_active };
+  }
+
+  async resetUserPassword(
+    actorId: string,
+    userId: string,
+    newPassword: string,
+  ) {
+    if (!newPassword || newPassword.length < 8) {
+      throw new BadRequestException(
+        'New password must be at least 8 characters',
+      );
+    }
+    const res = await this.infra.pg.query<{ id: string; email: string }>(
+      `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING id, email`,
+      [userId, hashPassword(newPassword)],
+    );
+    if (res.rowCount === 0) throw new NotFoundException('User not found');
+    const updated = res.rows[0];
+    await this.authService.revokeUserSessions(userId);
+    await this.infra.recordAudit(actorId, 'PASSWORD_RESET_BY_ADMIN', null, {
+      targetUserId: userId,
+      targetEmail: updated.email,
+    });
+    return { ok: true };
   }
 
   async setUserRoles(actorId: string, userId: string, roleIds: string[]) {
@@ -412,5 +441,148 @@ export class AdminService {
       throw new BadRequestException('userId and moduleId are required');
     }
     return this.policy.explainAccess(userId, moduleId);
+  }
+
+  async listSessions() {
+    const sessions = await this.authService.listAllActiveSessions();
+    if (sessions.length === 0) return [];
+    const userIds = Array.from(new Set(sessions.map((s) => s.userId)));
+    const usersRes = await this.infra.pg.query<{
+      id: string;
+      email: string;
+      name: string;
+      department: string;
+    }>(
+      'SELECT id, email, name, department FROM users WHERE id = ANY($1)',
+      [userIds],
+    );
+    const userMap = new Map(usersRes.rows.map((u) => [u.id, u]));
+    return sessions.map((s) => {
+      const u = userMap.get(s.userId);
+      return {
+        handle: s.handle,
+        userId: s.userId,
+        email: u?.email ?? 'unknown',
+        name: u?.name ?? 'Unknown',
+        department: u?.department ?? 'General',
+        ip: s.ip,
+        userAgent: s.userAgent,
+        createdAt: s.createdAt,
+      };
+    });
+  }
+
+  revokeSession(actorId: string, handle: string) {
+    return this.authService.revokeSessionByHandle(handle, actorId);
+  }
+
+  async listAccessRequests() {
+    const res = await this.infra.pg.query(
+      `SELECT ar.id, ar.user_id, u.email AS user_email, u.name AS user_name,
+              u.department AS user_department,
+              ar.module_id, m.slug AS module_slug, m.name AS module_name,
+              ar.requested_level, ar.reason, ar.status, ar.review_note,
+              ar.expires_at, ar.created_at, ar.reviewed_at
+       FROM access_requests ar
+       JOIN users u ON u.id = ar.user_id
+       JOIN modules m ON m.id = ar.module_id
+       ORDER BY (CASE WHEN ar.status = 'PENDING' THEN 0 ELSE 1 END), ar.created_at DESC`,
+    );
+    return res.rows;
+  }
+
+  async reviewAccessRequest(
+    actorId: string,
+    requestId: string,
+    dto: {
+      decision?: 'APPROVED' | 'REJECTED';
+      accessLevel?: AccessLevel;
+      expiresAt?: string | null;
+      reviewNote?: string;
+    },
+  ) {
+    if (dto.decision !== 'APPROVED' && dto.decision !== 'REJECTED') {
+      throw new BadRequestException('decision must be APPROVED or REJECTED');
+    }
+
+    const client = await this.infra.pg.connect();
+    try {
+      await client.query('BEGIN');
+      const reqRes = await client.query<{
+        id: string;
+        user_id: string;
+        module_id: string;
+        requested_level: AccessLevel;
+        reason: string;
+        status: string;
+      }>('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [requestId]);
+      const item = reqRes.rows[0];
+      if (!item) throw new NotFoundException('Access request not found');
+      if (item.status !== 'PENDING') {
+        throw new ConflictException('Access request was already reviewed');
+      }
+
+      const grantedLevel = dto.accessLevel ?? item.requested_level;
+      const expiresAt = dto.expiresAt || null;
+      const note = dto.reviewNote?.trim() ?? '';
+
+      await client.query(
+        `UPDATE access_requests
+         SET status = $2, reviewed_by = $3, review_note = $4, expires_at = $5, reviewed_at = now()
+         WHERE id = $1`,
+        [requestId, dto.decision, actorId, note, expiresAt],
+      );
+
+      if (dto.decision === 'APPROVED') {
+        await client.query(
+          `INSERT INTO user_module_rules (user_id, module_id, effect, access_level, reason, expires_at)
+           VALUES ($1, $2, 'ALLOW', $3, $4, $5)
+           ON CONFLICT (user_id, module_id)
+           DO UPDATE SET effect = 'ALLOW',
+                         access_level = EXCLUDED.access_level,
+                         reason = EXCLUDED.reason,
+                         expires_at = EXCLUDED.expires_at`,
+          [
+            item.user_id,
+            item.module_id,
+            grantedLevel,
+            note || item.reason || 'Approved access request',
+            expiresAt,
+          ],
+        );
+      }
+
+      const [userRes, modRes] = await Promise.all([
+        client.query<{ email: string }>(
+          'SELECT email FROM users WHERE id = $1',
+          [item.user_id],
+        ),
+        client.query<{ slug: string }>(
+          'SELECT slug FROM modules WHERE id = $1',
+          [item.module_id],
+        ),
+      ]);
+
+      await client.query('COMMIT');
+      await this.infra.recordAudit(
+        actorId,
+        dto.decision === 'APPROVED'
+          ? 'ACCESS_REQUEST_APPROVED'
+          : 'ACCESS_REQUEST_REJECTED',
+        modRes.rows[0]?.slug ?? null,
+        {
+          targetUserId: item.user_id,
+          targetEmail: userRes.rows[0]?.email ?? null,
+          accessLevel: grantedLevel,
+          reviewNote: note,
+        },
+      );
+      return { ok: true, status: dto.decision };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

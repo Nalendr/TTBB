@@ -1,10 +1,21 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InfraService } from '../infra.service';
-import { PolicyService, UserModuleView } from '../iam/policy.service';
-import { randomToken, verifyPassword } from './crypto.util';
+import { AccessLevel, PolicyService, UserModuleView } from '../iam/policy.service';
+import { hashPassword, randomToken, verifyPassword } from './crypto.util';
 
 export const SESSION_COOKIE = 'iam_sid';
 const SESSION_TTL_SEC = 60 * 60 * 24;
+const LOGIN_RL_WINDOW_SEC = 60 * 15;
+const LOGIN_RL_MAX_ATTEMPTS = 5;
 
 export interface AuthenticatedUser {
   id: string;
@@ -13,6 +24,14 @@ export interface AuthenticatedUser {
   department: string;
   is_active: boolean;
   roles: string[];
+}
+
+export interface StoredSession {
+  handle: string;
+  userId: string;
+  ip: string;
+  userAgent: string;
+  createdAt: string;
 }
 
 @Injectable()
@@ -25,8 +44,25 @@ export class AuthService {
   async login(
     email: string,
     password: string,
+    meta: { ip?: string; userAgent?: string } = {},
   ): Promise<{ sid: string; user: AuthenticatedUser }> {
     const normalizedEmail = email.trim().toLowerCase();
+    const ip = meta.ip || 'unknown';
+    const userAgent = (meta.userAgent || 'Unknown client').slice(0, 200);
+    const rlKey = `iam:rl:login:${normalizedEmail}:${ip}`;
+
+    const attemptsRaw = await this.infra.redis.get(rlKey);
+    if (attemptsRaw && Number(attemptsRaw) >= LOGIN_RL_MAX_ATTEMPTS) {
+      await this.infra.recordAudit(null, 'LOGIN_RATE_LIMITED', null, {
+        email: normalizedEmail,
+        ip,
+      });
+      throw new HttpException(
+        'Too many failed login attempts. Try again in 15 minutes.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const res = await this.infra.pg.query<{
       id: string;
       email: string;
@@ -40,8 +76,13 @@ export class AuthService {
 
     const row = res.rows[0];
     if (!row || !verifyPassword(password, row.password_hash)) {
+      const count = await this.infra.redis.incr(rlKey);
+      if (count === 1) {
+        await this.infra.redis.expire(rlKey, LOGIN_RL_WINDOW_SEC);
+      }
       await this.infra.recordAudit(row?.id ?? null, 'LOGIN_FAILED', null, {
         email: normalizedEmail,
+        ip,
       });
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -49,34 +90,234 @@ export class AuthService {
     if (!row.is_active) {
       await this.infra.recordAudit(row.id, 'LOGIN_BLOCKED_INACTIVE', null, {
         email: normalizedEmail,
+        ip,
       });
       throw new UnauthorizedException('User account is inactive');
     }
 
+    await this.infra.redis.del(rlKey);
+
     const sid = randomToken(32);
-    await this.infra.redis.set(
-      `iam:sess:${sid}`,
-      JSON.stringify({ userId: row.id }),
-      'EX',
-      SESSION_TTL_SEC,
-    );
+    const handle = randomToken(12);
+    const session: StoredSession = {
+      handle,
+      userId: row.id,
+      ip,
+      userAgent,
+      createdAt: new Date().toISOString(),
+    };
+
+    await this.infra.redis
+      .multi()
+      .set(`iam:sess:${sid}`, JSON.stringify(session), 'EX', SESSION_TTL_SEC)
+      .set(`iam:sess_handle:${handle}`, sid, 'EX', SESSION_TTL_SEC)
+      .sadd(`iam:user_sess:${row.id}`, sid)
+      .expire(`iam:user_sess:${row.id}`, SESSION_TTL_SEC)
+      .exec();
 
     const user = await this.loadUserById(row.id);
     if (!user) throw new UnauthorizedException('User not found');
 
     await this.infra.recordAudit(user.id, 'LOGIN_SUCCESS', null, {
       email: user.email,
+      ip,
     });
     return { sid, user };
   }
 
   async logout(sid: string | undefined, userId?: string): Promise<void> {
     if (sid) {
-      await this.infra.redis.del(`iam:sess:${sid}`);
+      await this.deleteSessionBySid(sid);
     }
     if (userId) {
       await this.infra.recordAudit(userId, 'LOGOUT');
     }
+  }
+
+  async deleteSessionBySid(sid: string): Promise<void> {
+    const raw = await this.infra.redis.get(`iam:sess:${sid}`);
+    const multi = this.infra.redis.multi().del(`iam:sess:${sid}`);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<StoredSession>;
+        if (parsed.handle) multi.del(`iam:sess_handle:${parsed.handle}`);
+        if (parsed.userId) multi.srem(`iam:user_sess:${parsed.userId}`, sid);
+      } catch {
+        // ignore corrupt session JSON
+      }
+    }
+    await multi.exec();
+  }
+
+  async revokeSessionByHandle(
+    handle: string,
+    actorId: string,
+    requireOwnerId?: string,
+  ): Promise<{ revokedUserId: string }> {
+    const sid = await this.infra.redis.get(`iam:sess_handle:${handle}`);
+    if (!sid) throw new NotFoundException('Active session not found');
+
+    const raw = await this.infra.redis.get(`iam:sess:${sid}`);
+    const parsed = raw ? (JSON.parse(raw) as Partial<StoredSession>) : null;
+    if (requireOwnerId && parsed?.userId !== requireOwnerId) {
+      throw new ForbiddenException('Cannot revoke another user session');
+    }
+
+    await this.deleteSessionBySid(sid);
+    await this.infra.recordAudit(actorId, 'SESSION_REVOKED', null, {
+      handle,
+      targetUserId: parsed?.userId ?? null,
+    });
+    return { revokedUserId: parsed?.userId ?? '' };
+  }
+
+  async revokeUserSessions(userId: string): Promise<void> {
+    const sids = await this.infra.redis.smembers(`iam:user_sess:${userId}`);
+    for (const sid of sids) {
+      await this.deleteSessionBySid(sid);
+    }
+    await this.infra.redis.del(`iam:user_sess:${userId}`);
+  }
+
+  async listUserSessions(userId: string, currentSid?: string) {
+    const sids = await this.infra.redis.smembers(`iam:user_sess:${userId}`);
+    const result: Array<{
+      handle: string;
+      ip: string;
+      userAgent: string;
+      createdAt: string;
+      isCurrent: boolean;
+    }> = [];
+
+    for (const sid of sids) {
+      const raw = await this.infra.redis.get(`iam:sess:${sid}`);
+      if (!raw) {
+        await this.infra.redis.srem(`iam:user_sess:${userId}`, sid);
+        continue;
+      }
+      const parsed = JSON.parse(raw) as StoredSession;
+      result.push({
+        handle: parsed.handle,
+        ip: parsed.ip,
+        userAgent: parsed.userAgent,
+        createdAt: parsed.createdAt,
+        isCurrent: sid === currentSid,
+      });
+    }
+
+    return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listAllActiveSessions(): Promise<Array<StoredSession>> {
+    const keys: string[] = [];
+    let cursor = '0';
+    do {
+      const [next, batch] = await this.infra.redis.scan(
+        cursor,
+        'MATCH',
+        'iam:sess:*',
+        'COUNT',
+        100,
+      );
+      cursor = next;
+      keys.push(...batch);
+    } while (cursor !== '0');
+
+    if (keys.length === 0) return [];
+    const values = await this.infra.redis.mget(...keys);
+    const sessions: StoredSession[] = [];
+    for (const val of values) {
+      if (!val) continue;
+      try {
+        const parsed = JSON.parse(val) as StoredSession;
+        if (parsed.handle && parsed.userId) sessions.push(parsed);
+      } catch {
+        // skip invalid entry
+      }
+    }
+    return sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ ok: true }> {
+    if (newPassword.length < 8) {
+      throw new BadRequestException(
+        'New password must be at least 8 characters',
+      );
+    }
+    const res = await this.infra.pg.query<{ password_hash: string }>(
+      'SELECT password_hash FROM users WHERE id = $1',
+      [userId],
+    );
+    const row = res.rows[0];
+    if (!row || !verifyPassword(currentPassword, row.password_hash)) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    await this.infra.pg.query(
+      'UPDATE users SET password_hash = $2 WHERE id = $1',
+      [userId, hashPassword(newPassword)],
+    );
+    await this.infra.recordAudit(userId, 'PASSWORD_CHANGED');
+    return { ok: true };
+  }
+
+  async listMyAccessRequests(userId: string) {
+    const res = await this.infra.pg.query(
+      `SELECT ar.id, ar.module_id, m.slug AS module_slug, m.name AS module_name,
+              ar.requested_level, ar.reason, ar.status, ar.review_note,
+              ar.expires_at, ar.created_at, ar.reviewed_at
+       FROM access_requests ar
+       JOIN modules m ON m.id = ar.module_id
+       WHERE ar.user_id = $1
+       ORDER BY ar.created_at DESC`,
+      [userId],
+    );
+    return res.rows;
+  }
+
+  async createAccessRequest(
+    userId: string,
+    dto: { moduleId?: string; requestedLevel?: AccessLevel; reason?: string },
+  ) {
+    if (!dto.moduleId) {
+      throw new BadRequestException('moduleId is required');
+    }
+    const modRes = await this.infra.pg.query<{ id: string; slug: string }>(
+      'SELECT id, slug FROM modules WHERE id = $1',
+      [dto.moduleId],
+    );
+    const mod = modRes.rows[0];
+    if (!mod) throw new NotFoundException('Application not found');
+
+    const pending = await this.infra.pg.query(
+      `SELECT id FROM access_requests WHERE user_id = $1 AND module_id = $2 AND status = 'PENDING'`,
+      [userId, mod.id],
+    );
+    if ((pending.rowCount ?? 0) > 0) {
+      throw new ConflictException(
+        'A pending access request already exists for this application',
+      );
+    }
+
+    const res = await this.infra.pg.query(
+      `INSERT INTO access_requests (user_id, module_id, requested_level, reason)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [
+        userId,
+        mod.id,
+        dto.requestedLevel ?? 'read',
+        dto.reason?.trim() ?? '',
+      ],
+    );
+    await this.infra.recordAudit(userId, 'ACCESS_REQUEST_CREATED', mod.slug, {
+      requestedLevel: dto.requestedLevel ?? 'read',
+      reason: dto.reason?.trim() ?? '',
+    });
+    return res.rows[0];
   }
 
   async getSessionUser(sid: string | undefined): Promise<AuthenticatedUser | null> {
@@ -89,7 +330,7 @@ export class AuthService {
       if (!parsed.userId) return null;
       const user = await this.loadUserById(parsed.userId);
       if (!user || !user.is_active) {
-        await this.infra.redis.del(`iam:sess:${sid}`);
+        await this.deleteSessionBySid(sid);
         return null;
       }
       return user;

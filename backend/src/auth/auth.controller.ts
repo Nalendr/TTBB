@@ -2,13 +2,16 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AccessLevel } from '../iam/policy.service';
 import { AuthGuard, AuthedRequest, extractCookie } from './auth.guard';
 import { AuthService, SESSION_COOKIE } from './auth.service';
 
@@ -19,13 +22,24 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() body: { email?: string; password?: string },
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
     if (!body?.email || !body?.password) {
       throw new BadRequestException('Email and password are required');
     }
 
-    const { sid, user } = await this.authService.login(body.email, body.password);
+    const ip =
+      (req.headers['x-forwarded-for'] as string | undefined)
+        ?.split(',')[0]
+        ?.trim() || req.ip;
+    const userAgent = req.headers['user-agent'];
+
+    const { sid, user } = await this.authService.login(
+      body.email,
+      body.password,
+      { ip, userAgent },
+    );
     res.cookie(SESSION_COOKIE, sid, {
       httpOnly: true,
       sameSite: 'lax',
@@ -52,5 +66,62 @@ export class AuthController {
   @UseGuards(AuthGuard)
   me(@Req() req: AuthedRequest) {
     return this.authService.getMe(req.user!);
+  }
+
+  @Get('sessions')
+  @UseGuards(AuthGuard)
+  sessions(@Req() req: AuthedRequest) {
+    return this.authService.listUserSessions(req.user!.id, req.sessionId);
+  }
+
+  @Delete('sessions/:handle')
+  @UseGuards(AuthGuard)
+  revokeSession(
+    @Req() req: AuthedRequest,
+    @Param('handle') handle: string,
+  ) {
+    return this.authService.revokeSessionByHandle(
+      handle,
+      req.user!.id,
+      req.user!.id,
+    );
+  }
+
+  @Post('change-password')
+  @UseGuards(AuthGuard)
+  changePassword(
+    @Req() req: AuthedRequest,
+    @Body() body: { currentPassword?: string; newPassword?: string },
+  ) {
+    if (!body?.currentPassword || !body?.newPassword) {
+      throw new BadRequestException(
+        'currentPassword and newPassword are required',
+      );
+    }
+    return this.authService.changePassword(
+      req.user!.id,
+      body.currentPassword,
+      body.newPassword,
+    );
+  }
+
+  @Get('access-requests')
+  @UseGuards(AuthGuard)
+  listMyAccessRequests(@Req() req: AuthedRequest) {
+    return this.authService.listMyAccessRequests(req.user!.id);
+  }
+
+  @Post('access-requests')
+  @UseGuards(AuthGuard)
+  createAccessRequest(
+    @Req() req: AuthedRequest,
+    @Body()
+    body: {
+      moduleId?: string;
+      requestedLevel?: AccessLevel;
+      reason?: string;
+    },
+  ) {
+    return this.authService.createAccessRequest(req.user!.id, body);
   }
 }

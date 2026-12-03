@@ -2,9 +2,20 @@
 
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AccessRequestsPanel,
+  AdminAccessRequest,
+} from "@/components/AccessRequestsPanel";
+import {
+  ActiveSessionsPanel,
+  AdminSessionRow,
+} from "@/components/ActiveSessionsPanel";
 import { AdminTabKey, AppShell } from "@/components/AppShell";
 import { AuditEntry, AuditLogPanel } from "@/components/AuditLogPanel";
-import { DepartmentUsersPanel } from "@/components/DepartmentUsersPanel";
+import {
+  DepartmentUsersPanel,
+  DirectoryUser,
+} from "@/components/DepartmentUsersPanel";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { OidcDrawer, OidcModuleInfo } from "@/components/OidcDrawer";
 import { PolicySimulator } from "@/components/PolicySimulator";
@@ -41,13 +52,17 @@ interface AdminRule {
 }
 
 const TAB_TITLES: Record<AdminTabKey, { title: string; subtitle: string }> = {
+  requests: {
+    title: "Access Requests",
+    subtitle: "Review employee requests for restricted applications",
+  },
   rules: {
     title: "Custom User Rules",
     subtitle: "Explicit per-user ALLOW / DENY overrides taking precedence over RBAC",
   },
   users: {
     title: "Directory Users",
-    subtitle: "Manage identities, active status, and role assignments",
+    subtitle: "Manage identities, active status, password resets, and role assignments",
   },
   roles: {
     title: "Roles & RBAC Matrix",
@@ -56,6 +71,10 @@ const TAB_TITLES: Record<AdminTabKey, { title: string; subtitle: string }> = {
   modules: {
     title: "SSO Applications",
     subtitle: "Registered OIDC client applications and redirect URIs",
+  },
+  sessions: {
+    title: "Active Sessions",
+    subtitle: "Inspect live Redis sessions and force revoke compromised access",
   },
   simulator: {
     title: "Access Simulator",
@@ -68,10 +87,12 @@ const TAB_TITLES: Record<AdminTabKey, { title: string; subtitle: string }> = {
 };
 
 const VALID_TABS = new Set<AdminTabKey>([
+  "requests",
   "rules",
   "users",
   "roles",
   "modules",
+  "sessions",
   "simulator",
   "audit",
 ]);
@@ -90,6 +111,8 @@ function AdminConsoleContent() {
   const [modules, setModules] = useState<OidcModuleInfo[]>([]);
   const [rules, setRules] = useState<AdminRule[]>([]);
   const [logs, setLogs] = useState<AuditEntry[]>([]);
+  const [requests, setRequests] = useState<AdminAccessRequest[]>([]);
+  const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -98,6 +121,8 @@ function AdminConsoleContent() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [showModuleModal, setShowModuleModal] = useState(false);
   const [oidcModule, setOidcModule] = useState<OidcModuleInfo | null>(null);
+  const [resetTarget, setResetTarget] = useState<DirectoryUser | null>(null);
+  const [resetPasswordVal, setResetPasswordVal] = useState("");
 
   const [newUser, setNewUser] = useState({
     email: "",
@@ -143,13 +168,15 @@ function AdminConsoleContent() {
   const loadAll = useCallback(async () => {
     setError("");
     try {
-      const [meRes, u, r, m, ru, l] = await Promise.all([
+      const [meRes, u, r, m, ru, l, reqs, sess] = await Promise.all([
         apiFetch<MeResponse>("/api/auth/me"),
         apiFetch<AdminUser[]>("/api/admin/users"),
         apiFetch<AdminRole[]>("/api/admin/roles"),
         apiFetch<OidcModuleInfo[]>("/api/admin/modules"),
         apiFetch<AdminRule[]>("/api/admin/rules"),
         apiFetch<AuditEntry[]>("/api/admin/audit-logs"),
+        apiFetch<AdminAccessRequest[]>("/api/admin/access-requests"),
+        apiFetch<AdminSessionRow[]>("/api/admin/sessions"),
       ]);
       setMe(meRes.user);
       setUsers(u);
@@ -157,6 +184,8 @@ function AdminConsoleContent() {
       setModules(m);
       setRules(ru);
       setLogs(l);
+      setRequests(reqs);
+      setSessions(sess);
       setNewRule((prev) => ({
         ...prev,
         userId: prev.userId || u[0]?.id || "",
@@ -185,6 +214,45 @@ function AdminConsoleContent() {
       .forEach((k) => sessionStorage.removeItem(k));
     await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
+  }
+
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setError("");
+    try {
+      await apiFetch(`/api/admin/users/${resetTarget.id}/reset-password`, {
+        method: "POST",
+        body: JSON.stringify({ newPassword: resetPasswordVal }),
+      });
+      setResetTarget(null);
+      setResetPasswordVal("");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reset password failed");
+    }
+  }
+
+  async function handleReviewRequest(
+    id: string,
+    dto: {
+      decision: "APPROVED" | "REJECTED";
+      accessLevel: AccessLevel;
+      expiresAt: string | null;
+      reviewNote: string;
+    },
+  ) {
+    setError("");
+    await apiFetch(`/api/admin/access-requests/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+    await loadAll();
+  }
+
+  async function handleRevokeSession(handle: string) {
+    await apiFetch(`/api/admin/sessions/${handle}`, { method: "DELETE" });
+    await loadAll();
   }
 
   async function handleCreateUser(e: FormEvent) {
@@ -579,12 +647,23 @@ function AdminConsoleContent() {
         </div>
       )}
 
+      {tab === "requests" && (
+        <AccessRequestsPanel
+          requests={requests}
+          onReview={handleReviewRequest}
+        />
+      )}
+
       {tab === "users" && (
         <DepartmentUsersPanel
           users={users}
           roles={roles}
           onToggleRole={toggleUserRole}
           onToggleStatus={toggleUserStatus}
+          onResetPassword={(u) => {
+            setResetPasswordVal("");
+            setResetTarget(u);
+          }}
           onOpenCreateUser={() => setShowUserModal(true)}
         />
       )}
@@ -660,6 +739,13 @@ function AdminConsoleContent() {
             </table>
           </div>
         </div>
+      )}
+
+      {tab === "sessions" && (
+        <ActiveSessionsPanel
+          sessions={sessions}
+          onRevoke={handleRevokeSession}
+        />
       )}
 
       {tab === "simulator" && (
@@ -854,6 +940,58 @@ function AdminConsoleContent() {
       )}
 
       <OidcDrawer module={oidcModule} onClose={() => setOidcModule(null)} />
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-900/30"
+            onClick={() => setResetTarget(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between pb-3">
+              <h2 className="text-base font-semibold text-slate-900">
+                Reset Password — {resetTarget.name}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-3 text-xs text-slate-500">
+              Setting a new password for {resetTarget.email} will revoke all active sessions.
+            </p>
+            <form onSubmit={handleResetPassword} className="space-y-3">
+              <input
+                type="password"
+                required
+                minLength={8}
+                placeholder="New password (min 8 chars)"
+                value={resetPasswordVal}
+                onChange={(e) => setResetPasswordVal(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setResetTarget(null)}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  Reset Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

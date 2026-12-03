@@ -22,6 +22,7 @@ interface DepartmentUsersPanelProps {
   roles: DirectoryRole[];
   onToggleRole: (user: DirectoryUser, roleId: string) => void;
   onToggleStatus: (user: DirectoryUser) => void;
+  onResetPassword: (user: DirectoryUser) => void;
   onOpenCreateUser: () => void;
 }
 
@@ -38,6 +39,7 @@ export function DepartmentUsersPanel({
   roles,
   onToggleRole,
   onToggleStatus,
+  onResetPassword,
   onOpenCreateUser,
 }: DepartmentUsersPanelProps) {
   const [search, setSearch] = useState("");
@@ -199,6 +201,7 @@ export function DepartmentUsersPanel({
                         <th className="px-4 py-2.5">Identity</th>
                         <th className="px-4 py-2.5">Assigned Roles</th>
                         <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5 text-right">Security</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -253,6 +256,15 @@ export function DepartmentUsersPanel({
                               }`}
                             >
                               {u.is_active ? "Active" : "Suspended"}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => onResetPassword(u)}
+                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              Reset Password
                             </button>
                           </td>
                         </tr>

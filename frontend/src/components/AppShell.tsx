@@ -4,11 +4,14 @@ import Link from "next/link";
 import { ReactNode, useState } from "react";
 import { AuthUser } from "@/lib/api";
 import {
+  ActivityIcon,
   AppsIcon,
   AuditIcon,
   BrandShieldIcon,
   CloseIcon,
   GridIcon,
+  InboxIcon,
+  LockIcon,
   LogOutIcon,
   MenuIcon,
   ShieldKeyIcon,
@@ -18,10 +21,12 @@ import {
 } from "./icons";
 
 export type AdminTabKey =
+  | "requests"
   | "rules"
   | "users"
   | "roles"
   | "modules"
+  | "sessions"
   | "simulator"
   | "audit";
 
@@ -29,7 +34,7 @@ interface AppShellProps {
   user: AuthUser;
   title: string;
   subtitle?: string;
-  activeNav: "apps" | AdminTabKey;
+  activeNav: "apps" | "profile" | AdminTabKey;
   onSelectAdminTab?: (tab: AdminTabKey) => void;
   onLogout: () => void;
   children: ReactNode;
@@ -40,10 +45,12 @@ const ADMIN_NAV: Array<{
   label: string;
   icon: typeof UsersIcon;
 }> = [
+  { key: "requests", label: "Access Requests", icon: InboxIcon },
   { key: "rules", label: "Custom User Rules", icon: SlidersIcon },
   { key: "users", label: "Directory Users", icon: UsersIcon },
   { key: "roles", label: "Roles & RBAC", icon: ShieldKeyIcon },
   { key: "modules", label: "SSO Applications", icon: AppsIcon },
+  { key: "sessions", label: "Active Sessions", icon: ActivityIcon },
   { key: "simulator", label: "Access Simulator", icon: TraceIcon },
   { key: "audit", label: "Audit Log", icon: AuditIcon },
 ];
@@ -98,18 +105,32 @@ export function AppShell({
             <div className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
               Workspace
             </div>
-            <Link
-              href="/"
-              onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-                activeNav === "apps"
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <GridIcon className="h-4 w-4 shrink-0" />
-              Applications
-            </Link>
+            <div className="space-y-0.5">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  activeNav === "apps"
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <GridIcon className="h-4 w-4 shrink-0" />
+                Applications
+              </Link>
+              <Link
+                href="/profile"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  activeNav === "profile"
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <LockIcon className="h-4 w-4 shrink-0" />
+                Account &amp; Security
+              </Link>
+            </div>
           </div>
 
           {isAdmin && (

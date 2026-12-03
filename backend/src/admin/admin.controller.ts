@@ -58,6 +58,19 @@ export class AdminController {
     return this.adminService.setUserRoles(req.user!.id, id, body.roleIds ?? []);
   }
 
+  @Post('users/:id/reset-password')
+  resetUserPassword(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { newPassword?: string },
+  ) {
+    return this.adminService.resetUserPassword(
+      req.user!.id,
+      id,
+      body.newPassword ?? '',
+    );
+  }
+
   @Get('roles')
   listRoles() {
     return this.adminService.listRoles();
@@ -158,5 +171,35 @@ export class AdminController {
     @Query('moduleId') moduleId: string,
   ) {
     return this.adminService.evaluateAccess(userId, moduleId);
+  }
+
+  @Get('sessions')
+  listSessions() {
+    return this.adminService.listSessions();
+  }
+
+  @Delete('sessions/:handle')
+  revokeSession(@Req() req: AuthedRequest, @Param('handle') handle: string) {
+    return this.adminService.revokeSession(req.user!.id, handle);
+  }
+
+  @Get('access-requests')
+  listAccessRequests() {
+    return this.adminService.listAccessRequests();
+  }
+
+  @Post('access-requests/:id/review')
+  reviewAccessRequest(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      decision?: 'APPROVED' | 'REJECTED';
+      accessLevel?: AccessLevel;
+      expiresAt?: string | null;
+      reviewNote?: string;
+    },
+  ) {
+    return this.adminService.reviewAccessRequest(req.user!.id, id, body);
   }
 }

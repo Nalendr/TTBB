@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import {
+  CloseIcon,
   ExternalLinkIcon,
   LockIcon,
   SearchIcon,
 } from "@/components/icons";
-import { apiFetch, MeResponse, UserModule } from "@/lib/api";
+import { AccessLevel, apiFetch, MeResponse, UserModule } from "@/lib/api";
 import { startSsoLogin } from "@/lib/pkce";
 
 type FilterMode = "all" | "authorized" | "restricted";
 
-const SOURCE_META: Record<
-  string,
-  { label: string; cls: string }
-> = {
+interface MyRequestSummary {
+  id: string;
+  module_id: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+}
+
+const SOURCE_META: Record<string, { label: string; cls: string }> = {
   RBAC: {
     label: "RBAC",
     cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -42,16 +46,42 @@ const SOURCE_META: Record<
 export default function PortalPage() {
   const router = useRouter();
   const [data, setData] = useState<MeResponse | null>(null);
+  const [pendingModIds, setPendingModIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
 
-  useEffect(() => {
-    apiFetch<MeResponse>("/api/auth/me")
-      .then(setData)
-      .catch(() => router.replace("/login"))
-      .finally(() => setLoading(false));
+  const [requestTarget, setRequestTarget] = useState<UserModule | null>(null);
+  const [reqLevel, setReqLevel] = useState<AccessLevel>("read");
+  const [reqReason, setReqReason] = useState("");
+  const [reqError, setReqError] = useState("");
+
+  const loadPortal = useCallback(async () => {
+    try {
+      const [meRes, reqRes] = await Promise.all([
+        apiFetch<MeResponse>("/api/auth/me"),
+        apiFetch<MyRequestSummary[]>("/api/auth/access-requests"),
+      ]);
+      setData(meRes);
+      setPendingModIds(
+        new Set(
+          reqRes
+            .filter((r) => r.status === "PENDING")
+            .map((r) => r.module_id),
+        ),
+      );
+    } catch {
+      router.replace("/login");
+    } finally {
+      setLoading(false);
+    }
   }, [router]);
+
+  useEffect(() => {
+    void loadPortal();
+  }, [loadPortal]);
 
   async function handleLogout() {
     Object.keys(sessionStorage)
@@ -67,6 +97,28 @@ export default function PortalPage() {
       void startSsoLogin(mod.slug, callback);
     } else {
       window.location.href = mod.base_url;
+    }
+  }
+
+  async function submitAccessRequest(e: FormEvent) {
+    e.preventDefault();
+    if (!requestTarget) return;
+    setReqError("");
+    try {
+      await apiFetch("/api/auth/access-requests", {
+        method: "POST",
+        body: JSON.stringify({
+          moduleId: requestTarget.id,
+          requestedLevel: reqLevel,
+          reason: reqReason,
+        }),
+      });
+      setRequestTarget(null);
+      setReqLevel("read");
+      setReqReason("");
+      await loadPortal();
+    } catch (err) {
+      setReqError(err instanceof Error ? err.message : "Request failed");
     }
   }
 
@@ -184,6 +236,7 @@ export default function PortalPage() {
         {filteredModules.map((mod) => {
           const { decision } = mod;
           const badge = SOURCE_META[decision.source] ?? SOURCE_META.NO_PERMISSION;
+          const isPending = pendingModIds.has(mod.id);
 
           return (
             <div
@@ -225,29 +278,45 @@ export default function PortalPage() {
                 <p className="mt-2 text-xs text-slate-500">{decision.reason}</p>
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3">
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <span className="text-xs text-slate-400">OIDC · PKCE</span>
-                <button
-                  type="button"
-                  onClick={() => launchModule(mod)}
-                  className={
-                    decision.allowed
-                      ? "inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700"
-                      : "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-                  }
-                >
-                  {decision.allowed ? (
-                    <>
-                      <span>Launch App</span>
-                      <ExternalLinkIcon className="h-3.5 w-3.5" />
-                    </>
-                  ) : (
-                    <>
+                {decision.allowed ? (
+                  <button
+                    type="button"
+                    onClick={() => launchModule(mod)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700"
+                  >
+                    <span>Launch App</span>
+                    <ExternalLinkIcon className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {isPending ? (
+                      <span className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700">
+                        Pending Review
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReqError("");
+                          setRequestTarget(mod);
+                        }}
+                        className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                      >
+                        Request Access
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => launchModule(mod)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      title="Test SSO Policy Enforcement"
+                    >
                       <LockIcon className="h-3.5 w-3.5" />
-                      <span>Test Policy Block</span>
-                    </>
-                  )}
-                </button>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -259,6 +328,78 @@ export default function PortalPage() {
           </div>
         )}
       </section>
+
+      {requestTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-900/30"
+            onClick={() => setRequestTarget(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between pb-3">
+              <h2 className="text-base font-semibold text-slate-900">
+                Request Access — {requestTarget.name}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRequestTarget(null)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={submitAccessRequest} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Access Level Needed
+                </label>
+                <select
+                  value={reqLevel}
+                  onChange={(e) => setReqLevel(e.target.value as AccessLevel)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="read">read</option>
+                  <option value="write">write</option>
+                  <option value="admin">admin</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Business Justification
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Why do you need access to this application?"
+                  value={reqReason}
+                  onChange={(e) => setReqReason(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              {reqError && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {reqError}
+                </p>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRequestTarget(null)}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  Submit Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

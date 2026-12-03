@@ -128,6 +128,22 @@ function formatAuditDetail(
       const mod = resolveMod(d.module_id);
       return `Revoked custom rule for ${target} on ${mod}`;
     }
+    case "LOGIN_RATE_LIMITED":
+      return `Rate-limited login attempts for ${String(d.email ?? "unknown")} (${String(d.ip ?? "")})`;
+    case "SESSION_REVOKED": {
+      const target = resolveUser(d.targetUserId);
+      return `Revoked session (${String(d.handle ?? "")}) for ${target}`;
+    }
+    case "PASSWORD_CHANGED":
+      return "Changed account password";
+    case "PASSWORD_RESET_BY_ADMIN":
+      return `Reset password for ${resolveUser(d.targetUserId, d.targetEmail)}`;
+    case "ACCESS_REQUEST_CREATED":
+      return `Requested ${String(d.requestedLevel ?? "read")} access to ${entry.module_slug ?? "app"}`;
+    case "ACCESS_REQUEST_APPROVED":
+      return `Approved ${String(d.accessLevel ?? "read")} access for ${resolveUser(d.targetUserId, d.targetEmail)} on ${entry.module_slug ?? "app"}`;
+    case "ACCESS_REQUEST_REJECTED":
+      return `Rejected access request for ${resolveUser(d.targetUserId, d.targetEmail)} on ${entry.module_slug ?? "app"}`;
     default: {
       const keys = Object.keys(d);
       return keys.length > 0 ? JSON.stringify(d) : "-";
@@ -137,9 +153,16 @@ function formatAuditDetail(
 
 function matchesCategory(event: string, cat: EventCategory): boolean {
   if (cat === "all") return true;
-  if (cat === "auth") return event.startsWith("LOGIN") || event === "LOGOUT";
+  if (cat === "auth")
+    return (
+      event.startsWith("LOGIN") ||
+      event === "LOGOUT" ||
+      event.startsWith("SESSION_") ||
+      event.startsWith("PASSWORD_")
+    );
   if (cat === "sso") return event.startsWith("SSO_");
-  if (cat === "rules") return event.startsWith("RULE_");
+  if (cat === "rules")
+    return event.startsWith("RULE_") || event.startsWith("ACCESS_REQUEST_");
   return (
     event.startsWith("USER_") ||
     event.startsWith("ROLE_") ||
