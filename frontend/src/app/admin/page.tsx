@@ -8,6 +8,7 @@ import { DepartmentUsersPanel } from "@/components/DepartmentUsersPanel";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { OidcDrawer, OidcModuleInfo } from "@/components/OidcDrawer";
 import { PolicySimulator } from "@/components/PolicySimulator";
+import { RolesRbacPanel } from "@/components/RolesRbacPanel";
 import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
 
 interface AdminUser {
@@ -105,7 +106,6 @@ function AdminConsoleContent() {
     password: "",
     roleId: "",
   });
-  const [newRole, setNewRole] = useState({ name: "", description: "" });
   const [newModule, setNewModule] = useState({
     slug: "",
     name: "",
@@ -235,15 +235,13 @@ function AdminConsoleContent() {
     await loadAll();
   }
 
-  async function handleCreateRole(e: FormEvent) {
-    e.preventDefault();
+  async function handleCreateRole(name: string, description: string) {
     setError("");
     try {
       await apiFetch("/api/admin/roles", {
         method: "POST",
-        body: JSON.stringify(newRole),
+        body: JSON.stringify({ name, description }),
       });
-      setNewRole({ name: "", description: "" });
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Create role failed");
@@ -592,88 +590,12 @@ function AdminConsoleContent() {
       )}
 
       {tab === "roles" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={handleCreateRole}
-            className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3"
-          >
-            <input
-              type="text"
-              required
-              placeholder="Role name (e.g. finance)"
-              value={newRole.name}
-              onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Description"
-              value={newRole.description}
-              onChange={(e) =>
-                setNewRole({ ...newRole, description: e.target.value })
-              }
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              Create Role
-            </button>
-          </form>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Role</th>
-                  {modules.map((m) => (
-                    <th key={m.id} className="px-4 py-3">
-                      {m.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {roles.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{r.name}</div>
-                      <div className="text-xs text-slate-500">
-                        {r.description}
-                      </div>
-                    </td>
-                    {modules.map((m) => {
-                      const perm = r.permissions.find(
-                        (p) => p.module_id === m.id,
-                      );
-                      return (
-                        <td key={m.id} className="px-4 py-3">
-                          <select
-                            value={perm?.access_level ?? "none"}
-                            onChange={(e) =>
-                              setRoleModuleAccess(
-                                r,
-                                m.id,
-                                e.target.value as AccessLevel | "none",
-                              )
-                            }
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
-                          >
-                            <option value="none">none</option>
-                            <option value="read">read</option>
-                            <option value="write">write</option>
-                            <option value="admin">admin</option>
-                          </select>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <RolesRbacPanel
+          roles={roles}
+          modules={modules}
+          onCreateRole={handleCreateRole}
+          onSetPermission={setRoleModuleAccess}
+        />
       )}
 
       {tab === "modules" && (
