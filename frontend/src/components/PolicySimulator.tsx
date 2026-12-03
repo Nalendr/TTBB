@@ -7,6 +7,7 @@ interface SimUser {
   id: string;
   email: string;
   name: string;
+  department?: string;
 }
 
 interface SimModule {
@@ -85,7 +86,8 @@ export function PolicySimulator({
           >
             {users.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.name} ({u.email})
+                {u.name}
+                {u.department ? ` — ${u.department}` : ""} ({u.email})
               </option>
             ))}
           </select>

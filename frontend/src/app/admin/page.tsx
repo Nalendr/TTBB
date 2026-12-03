@@ -3,6 +3,7 @@
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminTabKey, AppShell } from "@/components/AppShell";
+import { DepartmentUsersPanel } from "@/components/DepartmentUsersPanel";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { OidcDrawer, OidcModuleInfo } from "@/components/OidcDrawer";
 import { PolicySimulator } from "@/components/PolicySimulator";
@@ -12,6 +13,7 @@ interface AdminUser {
   id: string;
   email: string;
   name: string;
+  department: string;
   is_active: boolean;
   roles: Array<{ id: string; name: string }>;
 }
@@ -81,14 +83,6 @@ const VALID_TABS = new Set<AdminTabKey>([
   "audit",
 ]);
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 function AdminConsoleContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -106,7 +100,6 @@ function AdminConsoleContent() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const [userSearch, setUserSearch] = useState("");
   const [ruleSearch, setRuleSearch] = useState("");
   const [auditSearch, setAuditSearch] = useState("");
 
@@ -117,6 +110,7 @@ function AdminConsoleContent() {
   const [newUser, setNewUser] = useState({
     email: "",
     name: "",
+    department: "Engineering",
     password: "",
     roleId: "",
   });
@@ -211,11 +205,18 @@ function AdminConsoleContent() {
         body: JSON.stringify({
           email: newUser.email,
           name: newUser.name,
+          department: newUser.department,
           password: newUser.password,
           roleIds: newUser.roleId ? [newUser.roleId] : [],
         }),
       });
-      setNewUser({ email: "", name: "", password: "", roleId: roles[0]?.id ?? "" });
+      setNewUser({
+        email: "",
+        name: "",
+        department: "Engineering",
+        password: "",
+        roleId: roles[0]?.id ?? "",
+      });
       setShowUserModal(false);
       await loadAll();
     } catch (err) {
@@ -340,15 +341,6 @@ function AdminConsoleContent() {
     });
     await loadAll();
   }
-
-  const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
-        u.email.toLowerCase().includes(q) || u.name.toLowerCase().includes(q),
-    );
-  }, [users, userSearch]);
 
   const filteredRules = useMemo(() => {
     const q = ruleSearch.trim().toLowerCase();
@@ -610,92 +602,13 @@ function AdminConsoleContent() {
       )}
 
       {tab === "users" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative w-full max-w-xs">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search users..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowUserModal(true)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              Create User
-            </button>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Identity</th>
-                  <th className="px-4 py-3">Assigned Roles</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-                          {initials(u.name)}
-                        </span>
-                        <div>
-                          <div className="font-medium text-slate-900">
-                            {u.name}
-                          </div>
-                          <div className="text-xs text-slate-500">{u.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {roles.map((r) => {
-                          const active = u.roles.some((ur) => ur.id === r.id);
-                          return (
-                            <button
-                              key={r.id}
-                              type="button"
-                              onClick={() => toggleUserRole(u, r.id)}
-                              className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                                active
-                                  ? "border-blue-600 bg-blue-50 text-blue-700"
-                                  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                              }`}
-                            >
-                              {r.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleUserStatus(u)}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                          u.is_active
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-red-200 bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {u.is_active ? "Active" : "Suspended"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DepartmentUsersPanel
+          users={users}
+          roles={roles}
+          onToggleRole={toggleUserRole}
+          onToggleStatus={toggleUserStatus}
+          onOpenCreateUser={() => setShowUserModal(true)}
+        />
       )}
 
       {tab === "roles" && (
@@ -949,6 +862,16 @@ function AdminConsoleContent() {
                 placeholder="Full Name"
                 value={newUser.name}
                 onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Department (e.g. Engineering)"
+                value={newUser.department}
+                onChange={(e) =>
+                  setNewUser({ ...newUser, department: e.target.value })
+                }
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <input

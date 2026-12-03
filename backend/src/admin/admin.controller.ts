@@ -29,7 +29,13 @@ export class AdminController {
   createUser(
     @Req() req: AuthedRequest,
     @Body()
-    body: { email?: string; name?: string; password?: string; roleIds?: string[] },
+    body: {
+      email?: string;
+      name?: string;
+      department?: string;
+      password?: string;
+      roleIds?: string[];
+    },
   ) {
     return this.adminService.createUser(req.user!.id, body);
   }

@@ -211,10 +211,12 @@ export class PolicyService {
         id: string;
         email: string;
         name: string;
+        department: string;
         is_active: boolean;
-      }>('SELECT id, email, name, is_active FROM users WHERE id = $1', [
-        userId,
-      ]),
+      }>(
+        'SELECT id, email, name, department, is_active FROM users WHERE id = $1',
+        [userId],
+      ),
       this.infra.pg.query<ModuleRecord>(
         `SELECT id, slug, name, description, base_url, redirect_uris, is_active
          FROM modules WHERE id = $1`,

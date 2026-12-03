@@ -199,6 +199,7 @@ export class SsoService {
       aud: stored.clientId,
       email: user.email,
       name: user.name,
+      department: user.department,
       roles: user.roles,
       module: stored.clientId,
       access_level: stored.accessLevel,

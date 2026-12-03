@@ -17,7 +17,7 @@ export class AdminService {
 
   async listUsers() {
     const res = await this.infra.pg.query(
-      `SELECT u.id, u.email, u.name, u.is_active, u.created_at,
+      `SELECT u.id, u.email, u.name, u.department, u.is_active, u.created_at,
               COALESCE(
                 json_agg(json_build_object('id', r.id, 'name', r.name))
                 FILTER (WHERE r.id IS NOT NULL),
@@ -27,26 +27,33 @@ export class AdminService {
        LEFT JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN roles r ON r.id = ur.role_id
        GROUP BY u.id
-       ORDER BY u.created_at ASC`,
+       ORDER BY u.department ASC, u.name ASC`,
     );
     return res.rows;
   }
 
   async createUser(
     actorId: string,
-    dto: { email?: string; name?: string; password?: string; roleIds?: string[] },
+    dto: {
+      email?: string;
+      name?: string;
+      department?: string;
+      password?: string;
+      roleIds?: string[];
+    },
   ) {
     if (!dto.email || !dto.name || !dto.password) {
       throw new BadRequestException('email, name, and password are required');
     }
     const email = dto.email.trim().toLowerCase();
+    const department = dto.department?.trim() || 'General';
     const client = await this.infra.pg.connect();
     try {
       await client.query('BEGIN');
       const created = await client.query<{ id: string }>(
-        `INSERT INTO users (email, name, password_hash)
-         VALUES ($1, $2, $3) RETURNING id`,
-        [email, dto.name.trim(), hashPassword(dto.password)],
+        `INSERT INTO users (email, name, department, password_hash)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [email, dto.name.trim(), department, hashPassword(dto.password)],
       );
       const userId = created.rows[0].id;
       for (const roleId of dto.roleIds ?? []) {

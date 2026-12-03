@@ -10,6 +10,7 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string;
+  department: string;
   is_active: boolean;
   roles: string[];
 }
@@ -110,10 +111,11 @@ export class AuthService {
       id: string;
       email: string;
       name: string;
+      department: string;
       is_active: boolean;
       roles: string[];
     }>(
-      `SELECT u.id, u.email, u.name, u.is_active,
+      `SELECT u.id, u.email, u.name, u.department, u.is_active,
               COALESCE(array_agg(r.name) FILTER (WHERE r.name IS NOT NULL), '{}') AS roles
        FROM users u
        LEFT JOIN user_roles ur ON ur.user_id = u.id

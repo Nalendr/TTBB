@@ -38,6 +38,7 @@ export default function DemoModulePage() {
     ["Subject (sub)", String(claims.sub ?? "-")],
     ["Email", String(claims.email ?? "-")],
     ["Name", String(claims.name ?? "-")],
+    ["Department", String(claims.department ?? "-")],
     ["Module (aud)", String(claims.module ?? "-")],
     ["Access Level", String(claims.access_level ?? "-")],
     [

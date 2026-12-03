@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { generateRsaSigningKey, hashPassword } from './auth/crypto.util';
+import { seedDepartmentsAndEmployees } from './db/directory-seed';
 
 @Injectable()
 export class InfraService implements OnModuleInit, OnModuleDestroy {
@@ -29,10 +30,13 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         email TEXT UNIQUE NOT NULL,
         name TEXT NOT NULL,
+        department TEXT NOT NULL DEFAULT 'General',
         password_hash TEXT NOT NULL,
         is_active BOOLEAN NOT NULL DEFAULT true,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'General';
 
       CREATE TABLE IF NOT EXISTS roles (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -112,6 +116,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
     if (userCount.rows[0]?.count === '0') {
       await this.seedDefaults();
     }
+    await seedDepartmentsAndEmployees(this.pg);
   }
 
   private async seedDefaults(): Promise<void> {
