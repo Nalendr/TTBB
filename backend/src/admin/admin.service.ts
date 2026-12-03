@@ -77,16 +77,22 @@ export class AdminService {
   }
 
   async setUserStatus(actorId: string, userId: string, isActive: boolean) {
-    const res = await this.infra.pg.query(
-      `UPDATE users SET is_active = $2 WHERE id = $1 RETURNING id, is_active`,
+    const res = await this.infra.pg.query<{
+      id: string;
+      email: string;
+      is_active: boolean;
+    }>(
+      `UPDATE users SET is_active = $2 WHERE id = $1 RETURNING id, email, is_active`,
       [userId, isActive],
     );
     if (res.rowCount === 0) throw new NotFoundException('User not found');
+    const updated = res.rows[0];
     await this.infra.recordAudit(actorId, 'USER_STATUS_UPDATED', null, {
       targetUserId: userId,
+      targetEmail: updated.email,
       isActive,
     });
-    return res.rows[0];
+    return { id: updated.id, is_active: updated.is_active };
   }
 
   async setUserRoles(actorId: string, userId: string, roleIds: string[]) {
@@ -100,10 +106,21 @@ export class AdminService {
           [userId, roleId],
         );
       }
+      const [userRes, rolesRes] = await Promise.all([
+        client.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [
+          userId,
+        ]),
+        client.query<{ name: string }>(
+          'SELECT name FROM roles WHERE id = ANY($1) ORDER BY name ASC',
+          [roleIds],
+        ),
+      ]);
       await client.query('COMMIT');
       await this.infra.recordAudit(actorId, 'USER_ROLES_UPDATED', null, {
         targetUserId: userId,
+        targetEmail: userRes.rows[0]?.email ?? null,
         roleIds,
+        roleNames: rolesRes.rows.map((r) => r.name),
       });
       return { ok: true };
     } catch (err) {
@@ -172,10 +189,24 @@ export class AdminService {
           [roleId, perm.moduleId, perm.accessLevel],
         );
       }
+      const [roleRes, modRes] = await Promise.all([
+        client.query<{ name: string }>('SELECT name FROM roles WHERE id = $1', [
+          roleId,
+        ]),
+        client.query<{ id: string; slug: string }>(
+          'SELECT id, slug FROM modules WHERE id = ANY($1)',
+          [permissions.map((p) => p.moduleId)],
+        ),
+      ]);
+      const slugMap = new Map(modRes.rows.map((m) => [m.id, m.slug]));
       await client.query('COMMIT');
       await this.infra.recordAudit(actorId, 'ROLE_PERMISSIONS_UPDATED', null, {
         roleId,
-        permissions,
+        roleName: roleRes.rows[0]?.name ?? null,
+        permissions: permissions.map((p) => ({
+          ...p,
+          moduleSlug: slugMap.get(p.moduleId) ?? null,
+        })),
       });
       return { ok: true };
     } catch (err) {
@@ -261,11 +292,10 @@ export class AdminService {
       ],
     );
     if (res.rowCount === 0) throw new NotFoundException('Module not found');
-    await this.infra.recordAudit(
-      actorId,
-      'MODULE_UPDATED',
-      (res.rows[0] as { slug: string }).slug,
-    );
+    const updated = res.rows[0] as { slug: string; is_active: boolean };
+    await this.infra.recordAudit(actorId, 'MODULE_UPDATED', updated.slug, {
+      isActive: updated.is_active,
+    });
     return res.rows[0];
   }
 
@@ -314,22 +344,54 @@ export class AdminService {
         dto.expiresAt || null,
       ],
     );
-    await this.infra.recordAudit(actorId, 'RULE_UPSERTED', null, {
+    const [targetUserRes, targetModRes] = await Promise.all([
+      this.infra.pg.query<{ email: string }>(
+        'SELECT email FROM users WHERE id = $1',
+        [dto.userId],
+      ),
+      this.infra.pg.query<{ slug: string }>(
+        'SELECT slug FROM modules WHERE id = $1',
+        [dto.moduleId],
+      ),
+    ]);
+    const moduleSlug = targetModRes.rows[0]?.slug ?? null;
+    await this.infra.recordAudit(actorId, 'RULE_UPSERTED', moduleSlug, {
       userId: dto.userId,
+      targetEmail: targetUserRes.rows[0]?.email ?? null,
       moduleId: dto.moduleId,
       effect: dto.effect,
       accessLevel: dto.accessLevel ?? 'read',
+      reason: dto.reason?.trim() ?? '',
     });
     return res.rows[0];
   }
 
   async deleteRule(actorId: string, id: string) {
-    const res = await this.infra.pg.query(
+    const res = await this.infra.pg.query<{ user_id: string; module_id: string }>(
       `DELETE FROM user_module_rules WHERE id = $1 RETURNING user_id, module_id`,
       [id],
     );
     if (res.rowCount === 0) throw new NotFoundException('Rule not found');
-    await this.infra.recordAudit(actorId, 'RULE_DELETED', null, res.rows[0]);
+    const deleted = res.rows[0];
+    const [targetUserRes, targetModRes] = await Promise.all([
+      this.infra.pg.query<{ email: string }>(
+        'SELECT email FROM users WHERE id = $1',
+        [deleted.user_id],
+      ),
+      this.infra.pg.query<{ slug: string }>(
+        'SELECT slug FROM modules WHERE id = $1',
+        [deleted.module_id],
+      ),
+    ]);
+    await this.infra.recordAudit(
+      actorId,
+      'RULE_DELETED',
+      targetModRes.rows[0]?.slug ?? null,
+      {
+        ...deleted,
+        targetEmail: targetUserRes.rows[0]?.email ?? null,
+      },
+    );
     return { ok: true };
   }
 

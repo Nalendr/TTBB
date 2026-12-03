@@ -3,6 +3,7 @@
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminTabKey, AppShell } from "@/components/AppShell";
+import { AuditEntry, AuditLogPanel } from "@/components/AuditLogPanel";
 import { DepartmentUsersPanel } from "@/components/DepartmentUsersPanel";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { OidcDrawer, OidcModuleInfo } from "@/components/OidcDrawer";
@@ -36,15 +37,6 @@ interface AdminRule {
   access_level: AccessLevel;
   reason: string;
   expires_at: string | null;
-}
-
-interface AuditEntry {
-  id: string;
-  event: string;
-  module_slug: string | null;
-  user_email: string | null;
-  detail: Record<string, unknown>;
-  created_at: string;
 }
 
 const TAB_TITLES: Record<AdminTabKey, { title: string; subtitle: string }> = {
@@ -101,7 +93,6 @@ function AdminConsoleContent() {
   const [loading, setLoading] = useState(true);
 
   const [ruleSearch, setRuleSearch] = useState("");
-  const [auditSearch, setAuditSearch] = useState("");
 
   const [showUserModal, setShowUserModal] = useState(false);
   const [showModuleModal, setShowModuleModal] = useState(false);
@@ -352,17 +343,6 @@ function AdminConsoleContent() {
         r.effect.toLowerCase().includes(q),
     );
   }, [rules, ruleSearch]);
-
-  const filteredLogs = useMemo(() => {
-    const q = auditSearch.trim().toLowerCase();
-    if (!q) return logs;
-    return logs.filter(
-      (l) =>
-        l.event.toLowerCase().includes(q) ||
-        (l.user_email ?? "").toLowerCase().includes(q) ||
-        (l.module_slug ?? "").toLowerCase().includes(q),
-    );
-  }, [logs, auditSearch]);
 
   if (loading || !me) {
     return (
@@ -765,67 +745,12 @@ function AdminConsoleContent() {
       )}
 
       {tab === "audit" && (
-        <div className="space-y-4">
-          <div className="relative w-full max-w-xs">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={auditSearch}
-              onChange={(e) => setAuditSearch(e.target.value)}
-              placeholder="Filter event, user, or module..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
-            />
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Event</th>
-                  <th className="px-4 py-3">Actor</th>
-                  <th className="px-4 py-3">Application</th>
-                  <th className="px-4 py-3">Detail</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredLogs.map((l) => {
-                  const denied =
-                    l.event.includes("DENIED") ||
-                    l.event.includes("FAILED") ||
-                    l.event.includes("BLOCKED");
-                  return (
-                    <tr key={l.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                        {new Date(l.created_at).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                            denied
-                              ? "border-red-200 bg-red-50 text-red-700"
-                              : "border-slate-200 bg-slate-100 text-slate-800"
-                          }`}
-                        >
-                          {l.event}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-700">
-                        {l.user_email ?? "-"}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                        {l.module_slug ?? "-"}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-500">
-                        {JSON.stringify(l.detail)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AuditLogPanel
+          logs={logs}
+          users={users}
+          roles={roles}
+          modules={modules}
+        />
       )}
 
       {showUserModal && (
