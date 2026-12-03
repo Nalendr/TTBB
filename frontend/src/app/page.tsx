@@ -93,8 +93,10 @@ export default function PortalPage() {
 
   function launchModule(mod: UserModule) {
     const callback = mod.redirect_uris[0];
-    if (callback) {
+    if (callback && callback.startsWith(window.location.origin)) {
       void startSsoLogin(mod.slug, callback);
+    } else if (callback && callback.endsWith("/api/auth/sso/callback")) {
+      window.location.href = callback.replace(/\/callback$/, "/login");
     } else {
       window.location.href = mod.base_url;
     }

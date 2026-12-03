@@ -17,9 +17,20 @@ export class AdminService {
     private readonly authService: AuthService,
   ) {}
 
+  private normalizePlantCode(raw?: string | null): string | null {
+    const val = raw?.trim().toUpperCase();
+    if (!val) return null;
+    if (val !== 'UNIT' && val !== 'BODY' && val !== 'ELECTRIC') {
+      throw new BadRequestException(
+        'plantCode must be UNIT, BODY, ELECTRIC, or empty',
+      );
+    }
+    return val;
+  }
+
   async listUsers() {
     const res = await this.infra.pg.query(
-      `SELECT u.id, u.email, u.name, u.department, u.is_active, u.created_at,
+      `SELECT u.id, u.email, u.npk, u.plant_code, u.name, u.department, u.is_active, u.created_at,
               COALESCE(
                 json_agg(json_build_object('id', r.id, 'name', r.name))
                 FILTER (WHERE r.id IS NOT NULL),
@@ -38,6 +49,8 @@ export class AdminService {
     actorId: string,
     dto: {
       email?: string;
+      npk?: string;
+      plantCode?: string | null;
       name?: string;
       department?: string;
       password?: string;
@@ -48,14 +61,16 @@ export class AdminService {
       throw new BadRequestException('email, name, and password are required');
     }
     const email = dto.email.trim().toLowerCase();
+    const npk = dto.npk?.trim().toUpperCase() || null;
+    const plantCode = this.normalizePlantCode(dto.plantCode);
     const department = dto.department?.trim() || 'General';
     const client = await this.infra.pg.connect();
     try {
       await client.query('BEGIN');
       const created = await client.query<{ id: string }>(
-        `INSERT INTO users (email, name, department, password_hash)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [email, dto.name.trim(), department, hashPassword(dto.password)],
+        `INSERT INTO users (email, npk, plant_code, name, department, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [email, npk, plantCode, dto.name.trim(), department, hashPassword(dto.password)],
       );
       const userId = created.rows[0].id;
       for (const roleId of dto.roleIds ?? []) {
@@ -65,17 +80,45 @@ export class AdminService {
         );
       }
       await client.query('COMMIT');
-      await this.infra.recordAudit(actorId, 'USER_CREATED', null, { email });
-      return { id: userId, email };
+      await this.infra.recordAudit(actorId, 'USER_CREATED', null, {
+        email,
+        npk,
+        plantCode,
+      });
+      return { id: userId, email, npk, plantCode };
     } catch (err: unknown) {
       await client.query('ROLLBACK');
       if ((err as { code?: string }).code === '23505') {
-        throw new ConflictException('Email already exists');
+        throw new ConflictException('Email or NPK already exists');
       }
       throw err;
     } finally {
       client.release();
     }
+  }
+
+  async setUserPlant(
+    actorId: string,
+    userId: string,
+    rawPlantCode?: string | null,
+  ) {
+    const plantCode = this.normalizePlantCode(rawPlantCode);
+    const res = await this.infra.pg.query<{
+      id: string;
+      email: string;
+      plant_code: string | null;
+    }>(
+      `UPDATE users SET plant_code = $2 WHERE id = $1 RETURNING id, email, plant_code`,
+      [userId, plantCode],
+    );
+    if (res.rowCount === 0) throw new NotFoundException('User not found');
+    const updated = res.rows[0];
+    await this.infra.recordAudit(actorId, 'USER_PLANT_UPDATED', null, {
+      targetUserId: userId,
+      targetEmail: updated.email,
+      plantCode: updated.plant_code,
+    });
+    return { id: updated.id, plant_code: updated.plant_code };
   }
 
   async setUserStatus(actorId: string, userId: string, isActive: boolean) {

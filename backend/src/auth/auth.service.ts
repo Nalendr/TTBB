@@ -20,6 +20,8 @@ const LOGIN_RL_MAX_ATTEMPTS = 5;
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  npk: string | null;
+  plant_code: string | null;
   name: string;
   department: string;
   is_active: boolean;
@@ -42,11 +44,12 @@ export class AuthService {
   ) {}
 
   async login(
-    email: string,
+    identifier: string,
     password: string,
     meta: { ip?: string; userAgent?: string } = {},
   ): Promise<{ sid: string; user: AuthenticatedUser }> {
-    const normalizedEmail = email.trim().toLowerCase();
+    const rawIdentifier = identifier.trim();
+    const normalizedEmail = rawIdentifier.toLowerCase();
     const ip = meta.ip || 'unknown';
     const userAgent = (meta.userAgent || 'Unknown client').slice(0, 200);
     const rlKey = `iam:rl:login:${normalizedEmail}:${ip}`;
@@ -70,8 +73,10 @@ export class AuthService {
       password_hash: string;
       is_active: boolean;
     }>(
-      `SELECT id, email, name, password_hash, is_active FROM users WHERE email = $1`,
-      [normalizedEmail],
+      `SELECT id, email, name, password_hash, is_active
+       FROM users
+       WHERE email = $1 OR UPPER(npk) = UPPER($2)`,
+      [normalizedEmail, rawIdentifier],
     );
 
     const row = res.rows[0];
@@ -347,16 +352,46 @@ export class AuthService {
     return { user, modules };
   }
 
+  async getSessionHandle(sid: string | undefined): Promise<string | null> {
+    if (!sid) return null;
+    const raw = await this.infra.redis.get(`iam:sess:${sid}`);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredSession>;
+      return parsed.handle ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async isSsoSessionActive(
+    userId: string,
+    handle?: string,
+  ): Promise<boolean> {
+    const res = await this.infra.pg.query<{ is_active: boolean }>(
+      'SELECT is_active FROM users WHERE id = $1',
+      [userId],
+    );
+    if (!res.rows[0]?.is_active) return false;
+    if (handle) {
+      const exists = await this.infra.redis.exists(`iam:sess_handle:${handle}`);
+      if (exists !== 1) return false;
+    }
+    return true;
+  }
+
   async loadUserById(userId: string): Promise<AuthenticatedUser | null> {
     const res = await this.infra.pg.query<{
       id: string;
       email: string;
+      npk: string | null;
+      plant_code: string | null;
       name: string;
       department: string;
       is_active: boolean;
       roles: string[];
     }>(
-      `SELECT u.id, u.email, u.name, u.department, u.is_active,
+      `SELECT u.id, u.email, u.npk, u.plant_code, u.name, u.department, u.is_active,
               COALESCE(array_agg(r.name) FILTER (WHERE r.name IS NOT NULL), '{}') AS roles
        FROM users u
        LEFT JOIN user_roles ur ON ur.user_id = u.id

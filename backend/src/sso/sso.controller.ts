@@ -65,4 +65,12 @@ export class SsoController {
   userinfo(@Req() req: Request) {
     return this.ssoService.userinfo(req.headers.authorization);
   }
+
+  @Get('session-active')
+  sessionActive(
+    @Query('sub') sub: string | undefined,
+    @Query('handle') handle: string | undefined,
+  ) {
+    return this.ssoService.isSessionActive(sub, handle);
+  }
 }

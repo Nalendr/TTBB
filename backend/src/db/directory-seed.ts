@@ -159,6 +159,14 @@ export async function seedDepartmentsAndEmployees(pg: Pool): Promise<void> {
           [adminRoleId, modId],
         );
       }
+      if (dept.roleSlug === 'engineering') {
+        await client.query(
+          `INSERT INTO user_roles (user_id, role_id)
+           SELECT id, $1 FROM users WHERE email = 'alice@nal.local'
+           ON CONFLICT DO NOTHING`,
+          [deptRoleId],
+        );
+      }
 
       for (const emp of dept.employees) {
         if (existingEmails.has(emp.email)) continue;

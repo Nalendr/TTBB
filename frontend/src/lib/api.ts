@@ -24,6 +24,7 @@ export interface UserModule {
 export interface AuthUser {
   id: string;
   email: string;
+  npk: string | null;
   name: string;
   department: string;
   is_active: boolean;

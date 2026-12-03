@@ -3,6 +3,7 @@ import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { generateRsaSigningKey, hashPassword } from './auth/crypto.util';
 import { seedDepartmentsAndEmployees } from './db/directory-seed';
+import { seedQiraDirectory } from './db/qira-seed';
 
 @Injectable()
 export class InfraService implements OnModuleInit, OnModuleDestroy {
@@ -37,6 +38,9 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
       );
 
       ALTER TABLE users ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'General';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS npk TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS plant_code TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_npk ON users (npk) WHERE npk IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS roles (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -131,6 +135,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
       await this.seedDefaults();
     }
     await seedDepartmentsAndEmployees(this.pg);
+    await seedQiraDirectory(this.pg);
   }
 
   private async seedDefaults(): Promise<void> {

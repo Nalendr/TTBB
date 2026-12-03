@@ -25,6 +25,8 @@ import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
 interface AdminUser {
   id: string;
   email: string;
+  npk?: string | null;
+  plant_code?: string | null;
   name: string;
   department: string;
   is_active: boolean;
@@ -126,6 +128,8 @@ function AdminConsoleContent() {
 
   const [newUser, setNewUser] = useState({
     email: "",
+    npk: "",
+    plantCode: "",
     name: "",
     department: "Engineering",
     password: "",
@@ -263,6 +267,8 @@ function AdminConsoleContent() {
         method: "POST",
         body: JSON.stringify({
           email: newUser.email,
+          npk: newUser.npk || undefined,
+          plantCode: newUser.plantCode || null,
           name: newUser.name,
           department: newUser.department,
           password: newUser.password,
@@ -271,6 +277,8 @@ function AdminConsoleContent() {
       });
       setNewUser({
         email: "",
+        npk: "",
+        plantCode: "",
         name: "",
         department: "Engineering",
         password: "",
@@ -299,6 +307,14 @@ function AdminConsoleContent() {
     await apiFetch(`/api/admin/users/${user.id}/roles`, {
       method: "PUT",
       body: JSON.stringify({ roleIds: next }),
+    });
+    await loadAll();
+  }
+
+  async function updateUserPlant(user: AdminUser, plantCode: string | null) {
+    await apiFetch(`/api/admin/users/${user.id}/plant`, {
+      method: "PATCH",
+      body: JSON.stringify({ plantCode }),
     });
     await loadAll();
   }
@@ -658,7 +674,10 @@ function AdminConsoleContent() {
         <DepartmentUsersPanel
           users={users}
           roles={roles}
+          modules={modules}
+          rules={rules}
           onToggleRole={toggleUserRole}
+          onChangePlant={updateUserPlant}
           onToggleStatus={toggleUserStatus}
           onResetPassword={(u) => {
             setResetPasswordVal("");
@@ -791,6 +810,13 @@ function AdminConsoleContent() {
               />
               <input
                 type="text"
+                placeholder="NPK (optional, e.g. 000255)"
+                value={newUser.npk}
+                onChange={(e) => setNewUser({ ...newUser, npk: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
                 required
                 placeholder="Full Name"
                 value={newUser.name}
@@ -829,6 +855,18 @@ function AdminConsoleContent() {
                     {r.name}
                   </option>
                 ))}
+              </select>
+              <select
+                value={newUser.plantCode}
+                onChange={(e) =>
+                  setNewUser({ ...newUser, plantCode: e.target.value })
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Plant: Auto (default by role)</option>
+                <option value="UNIT">Plant: UNIT</option>
+                <option value="BODY">Plant: BODY</option>
+                <option value="ELECTRIC">Plant: ELECTRIC</option>
               </select>
               <div className="flex justify-end gap-2 pt-2">
                 <button

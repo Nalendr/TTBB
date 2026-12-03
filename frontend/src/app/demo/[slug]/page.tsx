@@ -37,6 +37,7 @@ export default function DemoModulePage() {
   const summaryRows: Array<[string, string]> = [
     ["Subject (sub)", String(claims.sub ?? "-")],
     ["Email", String(claims.email ?? "-")],
+    ["NPK", String(claims.npk ?? "-")],
     ["Name", String(claims.name ?? "-")],
     ["Department", String(claims.department ?? "-")],
     ["Module (aud)", String(claims.module ?? "-")],

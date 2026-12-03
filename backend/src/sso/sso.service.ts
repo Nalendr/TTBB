@@ -20,6 +20,7 @@ interface AuthCodePayload {
   redirectUri: string;
   codeChallenge?: string;
   accessLevel: string;
+  iamHandle?: string | null;
 }
 
 @Injectable()
@@ -113,12 +114,14 @@ export class SsoService {
     }
 
     const code = randomToken(24);
+    const iamHandle = await this.authService.getSessionHandle(params.sid);
     const payload: AuthCodePayload = {
       userId: user.id,
       clientId: mod.slug,
       redirectUri: params.redirectUri,
       codeChallenge: params.codeChallenge,
       accessLevel: decision.accessLevel ?? 'read',
+      iamHandle,
     };
     await this.infra.redis.set(
       `iam:code:${code}`,
@@ -198,11 +201,14 @@ export class SsoService {
       sub: user.id,
       aud: stored.clientId,
       email: user.email,
+      npk: user.npk,
+      plant: user.plant_code ?? null,
       name: user.name,
       department: user.department,
       roles: user.roles,
       module: stored.clientId,
       access_level: stored.accessLevel,
+      iam_handle: stored.iamHandle ?? null,
       iat: now,
       exp: now + 3600,
     };
@@ -241,5 +247,19 @@ export class SsoService {
     }
 
     return claims;
+  }
+
+  async isSessionActive(
+    sub: string | undefined,
+    handle: string | undefined,
+  ): Promise<{ active: boolean }> {
+    if (!sub || !/^[0-9a-f-]{36}$/i.test(sub)) {
+      return { active: false };
+    }
+    const active = await this.authService.isSsoSessionActive(
+      sub,
+      handle?.trim() || undefined,
+    );
+    return { active };
   }
 }

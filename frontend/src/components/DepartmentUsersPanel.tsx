@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AccessLevel } from "@/lib/api";
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from "./icons";
 
 export interface DirectoryUser {
   id: string;
   email: string;
+  npk?: string | null;
+  plant_code?: string | null;
   name: string;
   department: string;
   is_active: boolean;
@@ -15,15 +18,104 @@ export interface DirectoryUser {
 export interface DirectoryRole {
   id: string;
   name: string;
+  permissions: Array<{
+    module_id: string;
+    slug: string;
+    access_level: AccessLevel;
+  }>;
+}
+
+export interface DirectoryModule {
+  id: string;
+  slug: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface DirectoryRule {
+  user_id: string;
+  module_id: string;
+  effect: "ALLOW" | "DENY";
+  access_level: AccessLevel;
+  expires_at: string | null;
 }
 
 interface DepartmentUsersPanelProps {
   users: DirectoryUser[];
   roles: DirectoryRole[];
+  modules: DirectoryModule[];
+  rules: DirectoryRule[];
   onToggleRole: (user: DirectoryUser, roleId: string) => void;
+  onChangePlant: (user: DirectoryUser, plantCode: string | null) => void;
   onToggleStatus: (user: DirectoryUser) => void;
   onResetPassword: (user: DirectoryUser) => void;
   onOpenCreateUser: () => void;
+}
+
+const PLANT_OPTIONS = ["", "UNIT", "BODY", "ELECTRIC"] as const;
+
+const LEVEL_RANK: Record<AccessLevel, number> = {
+  read: 1,
+  write: 2,
+  admin: 3,
+};
+
+function computeEffectiveApps(
+  user: DirectoryUser,
+  roleMap: Map<string, DirectoryRole>,
+  modules: DirectoryModule[],
+  userRules: DirectoryRule[],
+): Array<{
+  id: string;
+  name: string;
+  level: AccessLevel;
+  source: "RBAC" | "CUSTOM_ALLOW";
+}> {
+  if (!user.is_active) return [];
+  const now = Date.now();
+  const ruleByMod = new Map<string, DirectoryRule>();
+  for (const r of userRules) {
+    if (!r.expires_at || new Date(r.expires_at).getTime() > now) {
+      ruleByMod.set(r.module_id, r);
+    }
+  }
+
+  const out: Array<{
+    id: string;
+    name: string;
+    level: AccessLevel;
+    source: "RBAC" | "CUSTOM_ALLOW";
+  }> = [];
+
+  for (const mod of modules) {
+    if (!mod.is_active) continue;
+    const rule = ruleByMod.get(mod.id);
+    if (rule) {
+      if (rule.effect === "ALLOW") {
+        out.push({
+          id: mod.id,
+          name: mod.name,
+          level: rule.access_level,
+          source: "CUSTOM_ALLOW",
+        });
+      }
+      continue;
+    }
+
+    let best: AccessLevel | null = null;
+    for (const ur of user.roles) {
+      const fullRole = roleMap.get(ur.id);
+      const perm = fullRole?.permissions.find((p) => p.module_id === mod.id);
+      if (perm && (!best || LEVEL_RANK[perm.access_level] > LEVEL_RANK[best])) {
+        best = perm.access_level;
+      }
+    }
+    if (best) {
+      out.push({ id: mod.id, name: mod.name, level: best, source: "RBAC" });
+    }
+  }
+
+  return out;
 }
 
 function initials(name: string): string {
@@ -37,11 +129,24 @@ function initials(name: string): string {
 export function DepartmentUsersPanel({
   users,
   roles,
+  modules,
+  rules,
   onToggleRole,
+  onChangePlant,
   onToggleStatus,
   onResetPassword,
   onOpenCreateUser,
 }: DepartmentUsersPanelProps) {
+  const roleMap = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
+  const rulesByUser = useMemo(() => {
+    const map = new Map<string, DirectoryRule[]>();
+    for (const r of rules) {
+      const list = map.get(r.user_id) ?? [];
+      list.push(r);
+      map.set(r.user_id, list);
+    }
+    return map;
+  }, [rules]);
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -63,6 +168,7 @@ export function DepartmentUsersPanel({
         q &&
         !user.name.toLowerCase().includes(q) &&
         !user.email.toLowerCase().includes(q) &&
+        !(user.npk ?? "").toLowerCase().includes(q) &&
         !user.department.toLowerCase().includes(q)
       ) {
         continue;
@@ -200,21 +306,35 @@ export function DepartmentUsersPanel({
                       <tr>
                         <th className="px-4 py-2.5">Identity</th>
                         <th className="px-4 py-2.5">Assigned Roles</th>
+                        <th className="px-4 py-2.5">Plant</th>
+                        <th className="px-4 py-2.5">Effective Apps</th>
                         <th className="px-4 py-2.5">Status</th>
                         <th className="px-4 py-2.5 text-right">Security</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {members.map((u) => (
+                      {members.map((u) => {
+                        const effectiveApps = computeEffectiveApps(
+                          u,
+                          roleMap,
+                          modules,
+                          rulesByUser.get(u.id) ?? [],
+                        );
+                        return (
                         <tr key={u.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="flex items-center gap-3">
                               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
                                 {initials(u.name)}
                               </span>
                               <div>
-                                <div className="font-medium text-slate-900">
-                                  {u.name}
+                                <div className="flex items-center gap-1.5 font-medium text-slate-900">
+                                  <span>{u.name}</span>
+                                  {u.npk && (
+                                    <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.2 font-mono text-[10px] font-medium text-slate-600">
+                                      {u.npk}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-xs text-slate-500">
                                   {u.email}
@@ -246,6 +366,49 @@ export function DepartmentUsersPanel({
                             </div>
                           </td>
                           <td className="px-4 py-3">
+                            <select
+                              aria-label={`Plant for ${u.email}`}
+                              value={u.plant_code ?? ""}
+                              onChange={(e) =>
+                                onChangePlant(u, e.target.value || null)
+                              }
+                              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                            >
+                              {PLANT_OPTIONS.map((p) => (
+                                <option key={p || "auto"} value={p}>
+                                  {p || "Auto"}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              {effectiveApps.length > 0 ? (
+                                effectiveApps.map((app) => (
+                                  <span
+                                    key={app.id}
+                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                      app.source === "CUSTOM_ALLOW"
+                                        ? "border-blue-200 bg-blue-50 text-blue-700"
+                                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                    }`}
+                                    title={
+                                      app.source === "CUSTOM_ALLOW"
+                                        ? "Granted via Custom Rule"
+                                        : "Granted via Role (RBAC)"
+                                    }
+                                  >
+                                    {app.name} · {app.level}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  {u.is_active ? "None" : "Suspended"}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
                             <button
                               type="button"
                               onClick={() => onToggleStatus(u)}
@@ -258,17 +421,18 @@ export function DepartmentUsersPanel({
                               {u.is_active ? "Active" : "Suspended"}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
                             <button
                               type="button"
                               onClick={() => onResetPassword(u)}
-                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
                               Reset Password
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
