@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AccessLevel } from "@/lib/api";
-import { SearchIcon } from "./icons";
+import { CloseIcon, SearchIcon } from "./icons";
 
 export interface AuditEntry {
   id: string;
@@ -221,20 +221,30 @@ export function AuditLogPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="nal-fade-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full sm:max-w-xs">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter event, actor, or detail..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
+            className="nal-input w-full py-2 pl-9 pr-8 text-sm"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear audit search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-1">
+        <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
           {(
             [
               { key: "all", label: "All" },
@@ -248,10 +258,10 @@ export function AuditLogPanel({
               key={item.key}
               type="button"
               onClick={() => setCategory(item.key)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
                 category === item.key
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}
@@ -260,77 +270,94 @@ export function AuditLogPanel({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Timestamp</th>
-              <th className="px-4 py-3">Event</th>
-              <th className="px-4 py-3">Actor</th>
-              <th className="px-4 py-3">Detail</th>
-              <th className="px-4 py-3 text-right">Raw</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {enriched.map(({ entry: l, summary }) => {
-              const denied =
-                l.event.includes("DENIED") ||
-                l.event.includes("FAILED") ||
-                l.event.includes("BLOCKED");
-              const showRaw = expandedJson.has(l.id);
+      <div className="nal-card overflow-hidden">
+        <div className="max-h-[540px] overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <tr>
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Event</th>
+                <th className="px-4 py-3">Actor</th>
+                <th className="px-4 py-3">Detail</th>
+                <th className="px-4 py-3 text-right">Raw</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {enriched.map(({ entry: l, summary }) => {
+                const denied =
+                  l.event.includes("DENIED") ||
+                  l.event.includes("FAILED") ||
+                  l.event.includes("BLOCKED");
+                const showRaw = expandedJson.has(l.id);
 
-              return (
-                <tr key={l.id} className="align-top hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                    {new Date(l.created_at).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-block rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                        denied
-                          ? "border-red-200 bg-red-50 text-red-700"
-                          : "border-slate-200 bg-slate-100 text-slate-800"
-                      }`}
-                    >
-                      {l.event}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">
-                    {l.user_email ?? "-"}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-800">
-                    <div>{summary}</div>
-                    {showRaw && (
-                      <pre className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-slate-900 p-2.5 font-mono text-[11px] text-slate-100">
-                        {JSON.stringify(
-                          { module_slug: l.module_slug, ...l.detail },
-                          null,
-                          2,
-                        )}
-                      </pre>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleJson(l.id)}
-                      className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 hover:bg-slate-50"
-                    >
-                      {showRaw ? "Hide" : "JSON"}
-                    </button>
+                return (
+                  <tr
+                    key={l.id}
+                    className="align-top transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  >
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--text-muted)]">
+                      {new Date(l.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        style={
+                          denied
+                            ? {
+                                backgroundColor: "var(--status-err-bg)",
+                                borderColor: "var(--status-err-border)",
+                                color: "var(--status-err-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--status-neutral-bg)",
+                                borderColor: "var(--status-neutral-border)",
+                                color: "var(--status-neutral-text)",
+                              }
+                        }
+                        className="inline-block rounded border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                      >
+                        {l.event}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--text-secondary)]">
+                      {l.user_email ?? "-"}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[var(--text-primary)]">
+                      <div>{summary}</div>
+                      {showRaw && (
+                        <pre className="nal-fade-up mt-2 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-slate-950 p-2.5 font-mono text-[11px] text-cyan-100">
+                          {JSON.stringify(
+                            { module_slug: l.module_slug, ...l.detail },
+                            null,
+                            2,
+                          )}
+                        </pre>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleJson(l.id)}
+                        className="nal-btn-secondary px-2 py-0.5 font-mono text-[11px]"
+                      >
+                        {showRaw ? "Hide" : "JSON"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {enriched.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-sm text-[var(--text-muted)]"
+                  >
+                    No audit events match the current filter.
                   </td>
                 </tr>
-              );
-            })}
-            {enriched.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                  No audit events match the current filter.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

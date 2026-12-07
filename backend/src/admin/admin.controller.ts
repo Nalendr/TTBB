@@ -31,6 +31,8 @@ export class AdminController {
     @Body()
     body: {
       email?: string;
+      npk?: string;
+      plantCode?: string | null;
       name?: string;
       department?: string;
       password?: string;
@@ -38,6 +40,15 @@ export class AdminController {
     },
   ) {
     return this.adminService.createUser(req.user!.id, body);
+  }
+
+  @Patch('users/:id/plant')
+  setUserPlant(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { plantCode?: string | null },
+  ) {
+    return this.adminService.setUserPlant(req.user!.id, id, body.plantCode ?? null);
   }
 
   @Patch('users/:id/status')

@@ -8,12 +8,15 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "migrate": "ts-node --files src/db/migrate.ts",
+    "sync:hr": "ts-node --files src/db/sync-hr-dump.ts",
     "test": "jest"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "bcryptjs": "^2.4.3",
     "ioredis": "^5.4.2",
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",

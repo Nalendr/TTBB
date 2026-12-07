@@ -2,8 +2,32 @@
 
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BrandShieldIcon, LockIcon } from "@/components/icons";
+import {
+  ActivityIcon,
+  BrandShieldIcon,
+  LockIcon,
+  ShieldKeyIcon,
+} from "@/components/icons";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { apiFetch } from "@/lib/api";
+
+const CAPABILITIES = [
+  {
+    icon: BrandShieldIcon,
+    title: "Lorem Ipsum Dolor",
+    desc: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.",
+  },
+  {
+    icon: ShieldKeyIcon,
+    title: "Consectetur Adipiscing",
+    desc: "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi.",
+  },
+  {
+    icon: ActivityIcon,
+    title: "Sed Do Eiusmod",
+    desc: "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum.",
+  },
+];
 
 function LoginForm() {
   const router = useRouter();
@@ -21,15 +45,23 @@ function LoginForm() {
     setError("");
     setLoading(true);
     try {
-      await apiFetch("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      if (
-        nextUrl &&
-        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
-      ) {
-        window.location.href = nextUrl;
+      const res = await apiFetch<{ user?: { must_change_password?: boolean } }>(
+        "/api/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        },
+      );
+      const hasSafeNext =
+        Boolean(nextUrl) &&
+        (nextUrl!.startsWith("/") || nextUrl!.startsWith("http://localhost"));
+      if (res?.user?.must_change_password) {
+        const nextQuery = hasSafeNext
+          ? `&next=${encodeURIComponent(nextUrl!)}`
+          : "";
+        router.push(`/profile?forcePasswordChange=1${nextQuery}`);
+      } else if (hasSafeNext) {
+        window.location.href = nextUrl!;
       } else {
         router.push("/");
       }
@@ -41,45 +73,101 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-            <BrandShieldIcon className="h-5 w-5" />
-          </span>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight text-slate-900">
-            Nal Identity
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Sign in to Default Directory
-          </p>
-        </div>
+    <main className="nal-ambient-mesh flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="fixed right-4 top-4 z-20">
+        <ThemeToggle />
+      </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="nal-card nal-fade-up relative z-10 grid w-full max-w-4xl overflow-hidden shadow-[var(--shadow-overlay)] lg:grid-cols-12">
+        {/* Left: Brand & Capability Showcase */}
+        <section className="flex flex-col justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-b-0">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="nal-brand-badge flex h-11 w-11 items-center justify-center rounded-xl text-white">
+                <BrandShieldIcon className="h-5 w-5" />
+              </span>
+              <div>
+                <h1 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+                  Nal Identity
+                </h1>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Lorem ipsum dolor sit amet
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-5 max-w-prose text-sm leading-relaxed text-[var(--text-secondary)]">
+              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
+              eiusmod tempor incididunt ut labore et dolore magna aliqua.
+            </p>
+
+            <ul className="mt-6 hidden space-y-4 sm:block">
+              {CAPABILITIES.map((cap) => {
+                const IconComp = cap.icon;
+                return (
+                  <li key={cap.title} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand-soft-text)]">
+                      <IconComp className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">
+                        {cap.title}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                        {cap.desc}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="mt-6 hidden items-center justify-between border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--text-muted)] lg:flex">
+            <span className="inline-flex items-center gap-2 font-medium text-[var(--text-secondary)]">
+              <span className="nal-pulse-dot h-2 w-2 rounded-full bg-emerald-500" />
+              Lorem ipsum dolor sit amet
+            </span>
+            <span className="font-mono">CONSECTETUR · ELIT</span>
+          </div>
+        </section>
+
+        {/* Right: Sign-In Form */}
+        <section className="flex flex-col justify-center bg-[var(--bg-surface)] p-6 sm:p-8 lg:col-span-6">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+              Sign in to Default Directory
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Use your corporate email address or employee NPK.
+            </p>
+          </div>
+
           {nextUrl && (
-            <div className="mb-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-2.5 text-xs text-[var(--brand-soft-text)]">
               <LockIcon className="h-3.5 w-3.5 shrink-0" />
               <span>Sign in required to continue via Single Sign-On.</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label
                 htmlFor="email"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
-                Work email
+                Work email or NPK
               </label>
               <input
                 id="email"
-                type="email"
+                type="text"
                 required
-                autoComplete="email"
+                autoFocus
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@nal.local"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                placeholder="name@nal.local or 000255"
+                className="nal-input mt-1.5 w-full px-3 py-2.5 text-sm"
               />
             </div>
 
@@ -87,14 +175,14 @@ function LoginForm() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                  className="text-xs font-medium text-[var(--brand-soft-text)] hover:underline"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -107,14 +195,14 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                className="nal-input mt-1.5 w-full px-3 py-2.5 text-sm"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                className="nal-fade-up rounded-xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs font-medium text-[var(--status-err-text)]"
               >
                 {error}
               </div>
@@ -123,15 +211,15 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/30 disabled:opacity-50"
+              className="nal-btn-primary w-full px-4 py-2.5 text-sm disabled:opacity-50"
             >
-              {loading ? "Signing in..." : "Continue"}
+              {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
 
-          <div className="mt-5 border-t border-slate-100 pt-4">
-            <p className="text-[11px] font-medium text-slate-500">
-              Development sandbox accounts
+          <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
+            <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              Development sandbox quick-fill
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
@@ -140,10 +228,12 @@ function LoginForm() {
                   setEmail("admin@nal.local");
                   setPassword("Admin123!");
                 }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs transition-colors hover:border-slate-300 hover:bg-slate-100"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-2 text-left text-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--brand-soft-border)] hover:bg-[var(--bg-surface-hover)]"
               >
-                <div className="font-medium text-slate-800">Portal Admin</div>
-                <div className="truncate font-mono text-[11px] text-slate-500">
+                <div className="font-medium text-[var(--text-primary)]">
+                  Portal Admin
+                </div>
+                <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">
                   admin@nal.local
                 </div>
               </button>
@@ -153,20 +243,18 @@ function LoginForm() {
                   setEmail("alice@nal.local");
                   setPassword("User123!");
                 }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs transition-colors hover:border-slate-300 hover:bg-slate-100"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-2 text-left text-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--brand-soft-border)] hover:bg-[var(--bg-surface-hover)]"
               >
-                <div className="font-medium text-slate-800">Alice (Staff)</div>
-                <div className="truncate font-mono text-[11px] text-slate-500">
+                <div className="font-medium text-[var(--text-primary)]">
+                  Alice (Staff)
+                </div>
+                <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">
                   alice@nal.local
                 </div>
               </button>
             </div>
           </div>
-        </div>
-
-        <p className="mt-4 text-center text-xs text-slate-400">
-          Protected by Nal OIDC · RS256 Session Gateway
-        </p>
+        </section>
       </div>
     </main>
   );
@@ -176,7 +264,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
           Loading sign-in...
         </div>
       }

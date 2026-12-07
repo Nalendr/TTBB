@@ -25,6 +25,8 @@ import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
 interface AdminUser {
   id: string;
   email: string;
+  npk?: string | null;
+  plant_code?: string | null;
   name: string;
   department: string;
   is_active: boolean;
@@ -126,6 +128,8 @@ function AdminConsoleContent() {
 
   const [newUser, setNewUser] = useState({
     email: "",
+    npk: "",
+    plantCode: "",
     name: "",
     department: "Engineering",
     password: "",
@@ -263,6 +267,8 @@ function AdminConsoleContent() {
         method: "POST",
         body: JSON.stringify({
           email: newUser.email,
+          npk: newUser.npk || undefined,
+          plantCode: newUser.plantCode || null,
           name: newUser.name,
           department: newUser.department,
           password: newUser.password,
@@ -271,6 +277,8 @@ function AdminConsoleContent() {
       });
       setNewUser({
         email: "",
+        npk: "",
+        plantCode: "",
         name: "",
         department: "Engineering",
         password: "",
@@ -299,6 +307,14 @@ function AdminConsoleContent() {
     await apiFetch(`/api/admin/users/${user.id}/roles`, {
       method: "PUT",
       body: JSON.stringify({ roleIds: next }),
+    });
+    await loadAll();
+  }
+
+  async function updateUserPlant(user: AdminUser, plantCode: string | null) {
+    await apiFetch(`/api/admin/users/${user.id}/plant`, {
+      method: "PATCH",
+      body: JSON.stringify({ plantCode }),
     });
     await loadAll();
   }
@@ -412,13 +428,64 @@ function AdminConsoleContent() {
 
   if (loading || !me) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm text-slate-500">Loading IAM Administration...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+        <p className="text-sm text-[var(--text-muted)]">
+          Loading IAM Administration...
+        </p>
       </main>
     );
   }
 
   const headerMeta = TAB_TITLES[tab];
+  const pendingRequestsCount = requests.filter(
+    (r) => r.status === "PENDING",
+  ).length;
+  const activeUsersCount = users.filter((u) => u.is_active).length;
+
+  const adminKpis: Array<{
+    key: AdminTabKey;
+    label: string;
+    value: number;
+    sub: string;
+    highlightWarn?: boolean;
+  }> = [
+    {
+      key: "requests",
+      label: "Pending Requests",
+      value: pendingRequestsCount,
+      sub: `${requests.length} total submitted`,
+      highlightWarn: pendingRequestsCount > 0,
+    },
+    {
+      key: "rules",
+      label: "Custom Rules",
+      value: rules.length,
+      sub: "Per-user overrides",
+    },
+    {
+      key: "users",
+      label: "Directory Users",
+      value: users.length,
+      sub: `${activeUsersCount} active`,
+    },
+    {
+      key: "sessions",
+      label: "Active Sessions",
+      value: sessions.length,
+      sub: "Live Redis handles",
+    },
+    {
+      key: "modules",
+      label: "SSO Apps",
+      value: modules.length,
+      sub: `${modules.filter((m) => m.is_active).length} active`,
+    },
+  ];
+
+  const rulePreview =
+    newRule.effect === "ALLOW"
+      ? `Explicitly grants "${newRule.accessLevel}" access to this app (overrides RBAC).`
+      : "Blocks SSO login and module access completely (overrides RBAC).";
 
   return (
     <AppShell
@@ -426,126 +493,195 @@ function AdminConsoleContent() {
       title={headerMeta.title}
       subtitle={headerMeta.subtitle}
       activeNav={tab}
+      badges={{
+        requests: pendingRequestsCount,
+        sessions: sessions.length,
+      }}
       onSelectAdminTab={selectTab}
       onLogout={handleLogout}
     >
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
+          style={{
+            backgroundColor: "var(--status-err-bg)",
+            borderColor: "var(--status-err-border)",
+            color: "var(--status-err-text)",
+          }}
+          className="nal-fade-up mb-4 rounded-xl border px-4 py-2.5 text-sm font-medium"
         >
           {error}
         </div>
       )}
 
+      {/* Clickable Admin Overview KPI Strip */}
+      <section
+        aria-label="Administration summary"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      >
+        {adminKpis.map((item) => {
+          const isCurrent = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => selectTab(item.key)}
+              className={`nal-card p-3.5 text-left transition-all duration-150 ${
+                isCurrent
+                  ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)]"
+                  : "hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {item.label}
+                </span>
+                {item.highlightWarn && (
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                )}
+              </div>
+              <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+                {item.value}
+              </div>
+              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                {item.sub}
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
       {tab === "rules" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={handleUpsertRule}
-            className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3"
-          >
-            <div>
-              <label className="block text-xs font-medium text-slate-600">
-                User
-              </label>
-              <select
-                value={newRule.userId}
-                onChange={(e) => setNewRule({ ...newRule, userId: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.email}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600">
-                Application
-              </label>
-              <select
-                value={newRule.moduleId}
-                onChange={(e) =>
-                  setNewRule({ ...newRule, moduleId: e.target.value })
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.slug})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Effect
-                </label>
-                <select
-                  value={newRule.effect}
-                  onChange={(e) =>
-                    setNewRule({
-                      ...newRule,
-                      effect: e.target.value as "ALLOW" | "DENY",
-                    })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="ALLOW">ALLOW</option>
-                  <option value="DENY">DENY</option>
-                </select>
+        <div className="nal-fade-up space-y-6">
+          <form onSubmit={handleUpsertRule} className="nal-card space-y-5 p-5">
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  1. Target Scope
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      User
+                    </label>
+                    <select
+                      value={newRule.userId}
+                      onChange={(e) =>
+                        setNewRule({ ...newRule, userId: e.target.value })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    >
+                      {users.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Application
+                    </label>
+                    <select
+                      value={newRule.moduleId}
+                      onChange={(e) =>
+                        setNewRule({ ...newRule, moduleId: e.target.value })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    >
+                      {modules.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Access Level
-                </label>
-                <select
-                  value={newRule.accessLevel}
-                  onChange={(e) =>
-                    setNewRule({
-                      ...newRule,
-                      accessLevel: e.target.value as AccessLevel,
-                    })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="read">read</option>
-                  <option value="write">write</option>
-                  <option value="admin">admin</option>
-                </select>
+
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4 lg:col-span-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  2. Policy Override &amp; Validity
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Effect
+                    </label>
+                    <select
+                      value={newRule.effect}
+                      onChange={(e) =>
+                        setNewRule({
+                          ...newRule,
+                          effect: e.target.value as "ALLOW" | "DENY",
+                        })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    >
+                      <option value="ALLOW">ALLOW</option>
+                      <option value="DENY">DENY</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Access Level
+                    </label>
+                    <select
+                      value={newRule.accessLevel}
+                      onChange={(e) =>
+                        setNewRule({
+                          ...newRule,
+                          accessLevel: e.target.value as AccessLevel,
+                        })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    >
+                      <option value="read">read (view only)</option>
+                      <option value="write">write (CRUD)</option>
+                      <option value="admin">admin (full control)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Policy Reason
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Q4 finance audit exception"
+                      value={newRule.reason}
+                      onChange={(e) =>
+                        setNewRule({ ...newRule, reason: e.target.value })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Expiration (optional)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={newRule.expiresAt}
+                      onChange={(e) =>
+                        setNewRule({ ...newRule, expiresAt: e.target.value })
+                      }
+                      className="nal-input mt-1 w-full px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600">
-                Policy Reason
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Q4 finance audit exception"
-                value={newRule.reason}
-                onChange={(e) => setNewRule({ ...newRule, reason: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600">
-                Expiration (optional)
-              </label>
-              <input
-                type="datetime-local"
-                value={newRule.expiresAt}
-                onChange={(e) =>
-                  setNewRule({ ...newRule, expiresAt: e.target.value })
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="flex items-end">
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+              <p className="text-xs text-[var(--text-muted)]">
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  Preview:
+                </span>{" "}
+                {rulePreview}
+              </p>
               <button
                 type="submit"
-                className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="nal-btn-primary px-5 py-2 text-sm"
               >
                 Apply Custom Rule
               </button>
@@ -554,95 +690,126 @@ function AdminConsoleContent() {
 
           <div className="flex items-center justify-between gap-4">
             <div className="relative w-full max-w-xs">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="search"
                 value={ruleSearch}
                 onChange={(e) => setRuleSearch(e.target.value)}
                 placeholder="Search rules by user or app..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
+                className="nal-input w-full py-2 pl-9 pr-8 text-sm"
               />
+              {ruleSearch && (
+                <button
+                  type="button"
+                  onClick={() => setRuleSearch("")}
+                  aria-label="Clear rules search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Application</th>
-                  <th className="px-4 py-3">Effect</th>
-                  <th className="px-4 py-3">Level</th>
-                  <th className="px-4 py-3">Reason</th>
-                  <th className="px-4 py-3">Validity</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredRules.map((r) => {
-                  const expired = Boolean(
-                    r.expires_at && new Date(r.expires_at).getTime() <= Date.now(),
-                  );
-                  return (
-                    <tr key={r.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-medium text-slate-900">
-                        {r.user_email}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                        {r.module_slug}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
-                            r.effect === "ALLOW"
-                              ? "border-blue-200 bg-blue-50 text-blue-700"
-                              : "border-red-200 bg-red-50 text-red-700"
-                          }`}
-                        >
-                          {r.effect}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {r.access_level}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {r.reason || "-"}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {r.expires_at ? (
+          <div className="nal-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">User</th>
+                    <th className="px-4 py-3">Application</th>
+                    <th className="px-4 py-3">Effect</th>
+                    <th className="px-4 py-3">Level</th>
+                    <th className="px-4 py-3">Reason</th>
+                    <th className="px-4 py-3">Validity</th>
+                    <th className="px-4 py-3"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredRules.map((r) => {
+                    const expired = Boolean(
+                      r.expires_at && new Date(r.expires_at).getTime() <= Date.now(),
+                    );
+                    return (
+                      <tr
+                        key={r.id}
+                        className="transition-colors hover:bg-[var(--bg-surface-hover)]"
+                      >
+                        <td className="px-4 py-3 font-medium text-[var(--text-primary)]">
+                          {r.user_email}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+                          {r.module_slug}
+                        </td>
+                        <td className="px-4 py-3">
                           <span
-                            className={
-                              expired ? "text-amber-700" : "text-slate-600"
+                            style={
+                              r.effect === "ALLOW"
+                                ? {
+                                    backgroundColor: "var(--brand-soft)",
+                                    borderColor: "var(--brand-soft-border)",
+                                    color: "var(--brand-soft-text)",
+                                  }
+                                : {
+                                    backgroundColor: "var(--status-err-bg)",
+                                    borderColor: "var(--status-err-border)",
+                                    color: "var(--status-err-text)",
+                                  }
                             }
+                            className="rounded-md border px-2 py-0.5 text-xs font-semibold"
                           >
-                            {expired ? "Expired · " : "Until "}
-                            {new Date(r.expires_at).toLocaleString()}
+                            {r.effect}
                           </span>
-                        ) : (
-                          <span className="text-slate-500">Permanent</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRule(r.id)}
-                          className="text-xs font-medium text-red-600 hover:underline"
-                        >
-                          Revoke
-                        </button>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+                          {r.access_level}
+                        </td>
+                        <td className="px-4 py-3 text-[var(--text-secondary)]">
+                          {r.reason || "-"}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {r.expires_at ? (
+                            <span
+                              className={
+                                expired
+                                  ? "text-[var(--status-warn-text)]"
+                                  : "text-[var(--text-secondary)]"
+                              }
+                            >
+                              {expired ? "Expired · " : "Until "}
+                              {new Date(r.expires_at).toLocaleString()}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">
+                              Permanent
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRule(r.id)}
+                            className="text-xs font-medium text-[var(--status-err-text)] hover:underline"
+                          >
+                            Revoke
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredRules.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-4 py-8 text-center text-[var(--text-muted)]"
+                      >
+                        No custom rules match the filter.
                       </td>
                     </tr>
-                  );
-                })}
-                {filteredRules.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                      No custom rules match the filter.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -658,7 +825,10 @@ function AdminConsoleContent() {
         <DepartmentUsersPanel
           users={users}
           roles={roles}
+          modules={modules}
+          rules={rules}
           onToggleRole={toggleUserRole}
+          onChangePlant={updateUserPlant}
           onToggleStatus={toggleUserStatus}
           onResetPassword={(u) => {
             setResetPasswordVal("");
@@ -678,65 +848,81 @@ function AdminConsoleContent() {
       )}
 
       {tab === "modules" && (
-        <div className="space-y-4">
+        <div className="nal-fade-up space-y-4">
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() => setShowModuleModal(true)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className="nal-btn-primary px-4 py-2 text-sm"
             >
               Register SSO App
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Application</th>
-                  <th className="px-4 py-3">Redirect URIs</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Integration</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {modules.map((m) => (
-                  <tr key={m.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{m.name}</div>
-                      <div className="font-mono text-xs text-slate-500">
-                        {m.slug}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                      {m.redirect_uris.join(", ") || "-"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleModuleActive(m)}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                          m.is_active
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-red-200 bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {m.is_active ? "Active" : "Disabled"}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setOidcModule(m)}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        OIDC Config
-                      </button>
-                    </td>
+          <div className="nal-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Application</th>
+                    <th className="px-4 py-3">Redirect URIs</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Integration</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {modules.map((m) => (
+                    <tr
+                      key={m.id}
+                      className="transition-colors hover:bg-[var(--bg-surface-hover)]"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">
+                          {m.name}
+                        </div>
+                        <div className="font-mono text-xs text-[var(--text-muted)]">
+                          {m.slug}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+                        {m.redirect_uris.join(", ") || "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleModuleActive(m)}
+                          style={
+                            m.is_active
+                              ? {
+                                  backgroundColor: "var(--status-ok-bg)",
+                                  borderColor: "var(--status-ok-border)",
+                                  color: "var(--status-ok-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--status-err-bg)",
+                                  borderColor: "var(--status-err-border)",
+                                  color: "var(--status-err-text)",
+                                }
+                          }
+                          className="rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
+                        >
+                          {m.is_active ? "Active" : "Disabled"}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setOidcModule(m)}
+                          className="nal-btn-secondary px-3 py-1.5 text-xs"
+                        >
+                          OIDC Config
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -764,18 +950,18 @@ function AdminConsoleContent() {
       {showUserModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
             onClick={() => setShowUserModal(false)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Create Directory User
               </h2>
               <button
                 type="button"
                 onClick={() => setShowUserModal(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -787,7 +973,14 @@ function AdminConsoleContent() {
                 placeholder="email@nal.local"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="NPK (optional, e.g. 000255)"
+                value={newUser.npk}
+                onChange={(e) => setNewUser({ ...newUser, npk: e.target.value })}
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -795,7 +988,7 @@ function AdminConsoleContent() {
                 placeholder="Full Name"
                 value={newUser.name}
                 onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -805,7 +998,7 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewUser({ ...newUser, department: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="password"
@@ -815,14 +1008,14 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewUser({ ...newUser, password: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <select
                 value={newUser.roleId}
                 onChange={(e) =>
                   setNewUser({ ...newUser, roleId: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               >
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -830,17 +1023,29 @@ function AdminConsoleContent() {
                   </option>
                 ))}
               </select>
+              <select
+                value={newUser.plantCode}
+                onChange={(e) =>
+                  setNewUser({ ...newUser, plantCode: e.target.value })
+                }
+                className="nal-input w-full px-3 py-2 text-sm"
+              >
+                <option value="">Plant: Auto (default by role)</option>
+                <option value="UNIT">Plant: UNIT</option>
+                <option value="BODY">Plant: BODY</option>
+                <option value="ELECTRIC">Plant: ELECTRIC</option>
+              </select>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowUserModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="nal-btn-secondary px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                  className="nal-btn-primary px-4 py-2 text-xs"
                 >
                   Create User
                 </button>
@@ -853,18 +1058,18 @@ function AdminConsoleContent() {
       {showModuleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
             onClick={() => setShowModuleModal(false)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Register OIDC Application
               </h2>
               <button
                 type="button"
                 onClick={() => setShowModuleModal(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -878,7 +1083,7 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewModule({ ...newModule, slug: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -888,7 +1093,7 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewModule({ ...newModule, name: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -897,7 +1102,7 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewModule({ ...newModule, description: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="url"
@@ -907,7 +1112,7 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewModule({ ...newModule, baseUrl: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="url"
@@ -917,19 +1122,19 @@ function AdminConsoleContent() {
                 onChange={(e) =>
                   setNewModule({ ...newModule, redirectUri: e.target.value })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModuleModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="nal-btn-secondary px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                  className="nal-btn-primary px-4 py-2 text-xs"
                 >
                   Register App
                 </button>
@@ -944,24 +1149,25 @@ function AdminConsoleContent() {
       {resetTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
             onClick={() => setResetTarget(null)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Reset Password — {resetTarget.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
-            <p className="mb-3 text-xs text-slate-500">
-              Setting a new password for {resetTarget.email} will revoke all active sessions.
+            <p className="mb-3 text-xs text-[var(--text-muted)]">
+              Setting a new password for {resetTarget.email} will revoke all
+              active sessions.
             </p>
             <form onSubmit={handleResetPassword} className="space-y-3">
               <input
@@ -971,19 +1177,19 @@ function AdminConsoleContent() {
                 placeholder="New password (min 8 chars)"
                 value={resetPasswordVal}
                 onChange={(e) => setResetPasswordVal(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setResetTarget(null)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="nal-btn-secondary px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                  className="nal-btn-primary px-4 py-2 text-xs"
                 >
                   Reset Password
                 </button>
@@ -1000,7 +1206,7 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
           Loading Admin Console...
         </div>
       }

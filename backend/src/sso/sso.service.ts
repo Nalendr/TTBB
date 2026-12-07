@@ -20,6 +20,7 @@ interface AuthCodePayload {
   redirectUri: string;
   codeChallenge?: string;
   accessLevel: string;
+  iamHandle?: string | null;
 }
 
 @Injectable()
@@ -112,13 +113,22 @@ export class SsoService {
       )}&reason=${encodeURIComponent(decision.reason)}`;
     }
 
+    if (user.must_change_password) {
+      const returnUrl = `${this.issuer()}/api/sso/authorize?${params.originalQuery}`;
+      return `${this.frontendUrl()}/profile?forcePasswordChange=1&next=${encodeURIComponent(
+        returnUrl,
+      )}`;
+    }
+
     const code = randomToken(24);
+    const iamHandle = await this.authService.getSessionHandle(params.sid);
     const payload: AuthCodePayload = {
       userId: user.id,
       clientId: mod.slug,
       redirectUri: params.redirectUri,
       codeChallenge: params.codeChallenge,
       accessLevel: decision.accessLevel ?? 'read',
+      iamHandle,
     };
     await this.infra.redis.set(
       `iam:code:${code}`,
@@ -198,11 +208,20 @@ export class SsoService {
       sub: user.id,
       aud: stored.clientId,
       email: user.email,
+      npk: user.npk,
+      plant: user.plant_code ?? null,
+      company: user.company ?? null,
       name: user.name,
       department: user.department,
+      division: user.division ?? null,
+      section: user.section ?? null,
+      sub_section: user.sub_section ?? null,
+      position: user.position ?? null,
+      hr_units: user.hr_units ?? [],
       roles: user.roles,
       module: stored.clientId,
       access_level: stored.accessLevel,
+      iam_handle: stored.iamHandle ?? null,
       iat: now,
       exp: now + 3600,
     };
@@ -241,5 +260,77 @@ export class SsoService {
     }
 
     return claims;
+  }
+
+  async isSessionActive(
+    sub: string | undefined,
+    handle: string | undefined,
+    clientId = 'qira',
+  ): Promise<{ active: boolean; accessLevel?: string }> {
+    if (!sub || !/^[0-9a-f-]{36}$/i.test(sub)) {
+      return { active: false };
+    }
+    const active = await this.authService.isSsoSessionActive(
+      sub,
+      handle?.trim() || undefined,
+    );
+    if (!active) return { active: false };
+
+    const { decision } = await this.policy.evaluateAccess(sub, clientId);
+    if (!decision.allowed) return { active: false };
+
+    return { active: true, accessLevel: decision.accessLevel ?? 'read' };
+  }
+
+  async evaluateUserPolicy(params: {
+    userId?: string;
+    npk?: string;
+    email?: string;
+    clientId?: string;
+  }): Promise<{
+    found: boolean;
+    userId?: string;
+    allowed?: boolean;
+    accessLevel?: string | null;
+    source?: string;
+    reason?: string;
+  }> {
+    const clientId = (params.clientId ?? 'qira').trim() || 'qira';
+    const userId = params.userId?.trim() ?? '';
+    const email = params.email?.trim() ?? '';
+    const npk = params.npk?.trim() ?? '';
+
+    let matchedId: string | undefined;
+    if (/^[0-9a-f-]{36}$/i.test(userId)) {
+      const res = await this.infra.pg.query<{ id: string }>(
+        'SELECT id FROM users WHERE id = $1 LIMIT 1',
+        [userId],
+      );
+      matchedId = res.rows[0]?.id;
+    } else if (email || npk) {
+      const res = await this.infra.pg.query<{ id: string }>(
+        `SELECT id FROM users
+         WHERE ($1 <> '' AND LOWER(email) = LOWER($1))
+            OR ($2 <> '' AND UPPER(npk) = UPPER($2))
+         ORDER BY ($1 <> '' AND LOWER(email) = LOWER($1)) DESC
+         LIMIT 1`,
+        [email, npk],
+      );
+      matchedId = res.rows[0]?.id;
+    }
+
+    if (!matchedId) {
+      return { found: false };
+    }
+
+    const { decision } = await this.policy.evaluateAccess(matchedId, clientId);
+    return {
+      found: true,
+      userId: matchedId,
+      allowed: decision.allowed,
+      accessLevel: decision.accessLevel,
+      source: decision.source,
+      reason: decision.reason,
+    };
   }
 }

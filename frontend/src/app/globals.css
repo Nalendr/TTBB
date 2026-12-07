@@ -1,13 +1,96 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f8fafc;
+  color-scheme: light;
+
+  /* Arctic Frost Light Tokens */
+  --bg-canvas: #f3f7fc;
   --bg-surface: #ffffff;
+  --bg-surface-muted: #f8fafd;
+  --bg-surface-hover: #f1f5fb;
+  --bg-topbar: rgba(255, 255, 255, 0.84);
+  --bg-overlay: rgba(15, 23, 42, 0.42);
+
   --border-subtle: #e2e8f0;
-  --text-primary: #0f172a;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0b1220;
   --text-secondary: #475569;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
+  --text-muted: #64748b;
+
+  /* Electric Cyan-Indigo Accents */
+  --brand-primary: #2563eb;
+  --brand-primary-hover: #1d4ed8;
+  --brand-cyan: #06b6d4;
+  --brand-indigo: #4f46e5;
+  --brand-soft: rgba(37, 99, 235, 0.09);
+  --brand-soft-border: rgba(37, 99, 235, 0.24);
+  --brand-soft-text: #1d4ed8;
+  --brand-ring: rgba(37, 99, 235, 0.22);
+
+  /* Semantic Status Tokens (WCAG AA) */
+  --status-ok-bg: #ecfdf5;
+  --status-ok-border: #a7f3d0;
+  --status-ok-text: #047857;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+  --status-warn-text: #b45309;
+  --status-err-bg: #fef2f2;
+  --status-err-border: #fecaca;
+  --status-err-text: #b91c1c;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #e2e8f0;
+  --status-neutral-text: #475569;
+
+  /* Elevation & Motion */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-card-hover: 0 12px 28px -8px rgb(37 99 235 / 0.16), 0 4px 10px -2px rgb(15 23 42 / 0.05);
+  --shadow-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.22);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Midnight Obsidian Dark Tokens */
+  --bg-canvas: #070c18;
+  --bg-surface: #0f172a;
+  --bg-surface-muted: #152038;
+  --bg-surface-hover: #1b2845;
+  --bg-topbar: rgba(15, 23, 42, 0.82);
+  --bg-overlay: rgba(2, 6, 23, 0.72);
+
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --brand-primary: #3b82f6;
+  --brand-primary-hover: #60a5fa;
+  --brand-cyan: #22d3ee;
+  --brand-indigo: #818cf8;
+  --brand-soft: rgba(34, 211, 238, 0.12);
+  --brand-soft-border: rgba(34, 211, 238, 0.28);
+  --brand-soft-text: #67e8f9;
+  --brand-ring: rgba(34, 211, 238, 0.25);
+
+  --status-ok-bg: rgba(16, 185, 129, 0.14);
+  --status-ok-border: rgba(16, 185, 129, 0.32);
+  --status-ok-text: #34d399;
+  --status-warn-bg: rgba(245, 158, 11, 0.14);
+  --status-warn-border: rgba(245, 158, 11, 0.32);
+  --status-warn-text: #fbbf24;
+  --status-err-bg: rgba(239, 68, 68, 0.14);
+  --status-err-border: rgba(239, 68, 68, 0.34);
+  --status-err-text: #f87171;
+  --status-neutral-bg: rgba(148, 163, 184, 0.12);
+  --status-neutral-border: rgba(148, 163, 184, 0.24);
+  --status-neutral-text: #cbd5e1;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --shadow-card-hover: 0 16px 32px -10px rgb(34 211 238 / 0.18), 0 4px 12px rgb(0 0 0 / 0.48);
+  --shadow-overlay: 0 28px 60px -12px rgb(0 0 0 / 0.72);
 }
 
 body {
@@ -21,6 +104,7 @@ body {
     "Helvetica Neue",
     Arial,
     sans-serif;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 code,
@@ -33,4 +117,236 @@ pre,
     Monaco,
     Consolas,
     monospace;
+}
+
+/* ── Semantic Surface & Interactive Components ────────────────────────────── */
+
+.nal-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 180ms ease,
+    background-color 200ms ease,
+    box-shadow 220ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nal-card-interactive:hover {
+  border-color: var(--brand-soft-border);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+.nal-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 0.625rem;
+  color: var(--text-primary);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.nal-input::placeholder {
+  color: var(--text-muted);
+}
+
+.nal-input:focus {
+  outline: none;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
+
+.nal-btn-primary {
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-indigo) 100%);
+  color: #ffffff;
+  border-radius: 0.625rem;
+  font-weight: 600;
+  box-shadow: 0 2px 10px -2px rgb(37 99 235 / 0.38);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.nal-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -3px rgb(6 182 212 / 0.35);
+}
+
+.nal-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.nal-btn-primary:focus-visible,
+.nal-btn-secondary:focus-visible {
+  outline: 2px solid var(--brand-cyan);
+  outline-offset: 2px;
+}
+
+.nal-btn-secondary {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: 0.625rem;
+  font-weight: 500;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.nal-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.nal-brand-badge {
+  background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+  box-shadow: 0 4px 12px -2px rgb(6 182 212 / 0.36);
+}
+
+/* ── Ambient Backdrop Mesh for Auth / 403 ────────────────────────────────── */
+
+.nal-ambient-mesh {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+}
+
+.nal-ambient-mesh::before,
+.nal-ambient-mesh::after {
+  content: "";
+  position: fixed;
+  width: 44rem;
+  height: 44rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(88px);
+  opacity: 0.32;
+  z-index: 0;
+  animation: nalAmbientDrift 16s ease-in-out infinite alternate;
+}
+
+.nal-ambient-mesh::before {
+  top: -16rem;
+  left: -12rem;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.45), transparent 70%);
+}
+
+.nal-ambient-mesh::after {
+  bottom: -18rem;
+  right: -12rem;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.4), transparent 70%);
+  animation-delay: -8s;
+}
+
+[data-theme="dark"] .nal-ambient-mesh::before,
+[data-theme="dark"] .nal-ambient-mesh::after {
+  opacity: 0.24;
+}
+
+/* ── GPU-Composited Keyframe Micro-Interactions ──────────────────────────── */
+
+@keyframes nalFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nalModalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nalDrawerRight {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nalDrawerLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nalAmbientDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(28px, -18px, 0) scale(1.08);
+  }
+}
+
+@keyframes nalPulseDot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+.nal-fade-up {
+  animation: nalFadeUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nal-stagger {
+  animation: nalFadeUp 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(min(var(--stagger-i, 0), 8) * 40ms);
+}
+
+.nal-modal-pop {
+  animation: nalModalPop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nal-drawer-right {
+  animation: nalDrawerRight 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nal-drawer-left {
+  animation: nalDrawerLeft 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nal-pulse-dot {
+  animation: nalPulseDot 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

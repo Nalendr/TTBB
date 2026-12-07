@@ -1,8 +1,17 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  CSSProperties,
+  FormEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { CheckIcon } from "@/components/icons";
 import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
 
 interface MySession {
@@ -24,8 +33,43 @@ interface MyAccessRequest {
   created_at: string;
 }
 
-export default function ProfilePage() {
+function summarizeUserAgent(ua: string): string {
+  const browser = ua.includes("Edg/")
+    ? "Edge"
+    : ua.includes("Chrome/")
+      ? "Chrome"
+      : ua.includes("Firefox/")
+        ? "Firefox"
+        : ua.includes("Safari/")
+          ? "Safari"
+          : "Browser";
+  const os = ua.includes("Windows")
+    ? "Windows"
+    : ua.includes("Mac OS")
+      ? "macOS"
+      : ua.includes("Android")
+        ? "Android"
+        : ua.includes("iPhone") || ua.includes("iPad")
+          ? "iOS"
+          : ua.includes("Linux")
+            ? "Linux"
+            : "Device";
+  return `${browser} · ${os}`;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function ProfileContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextUrl = searchParams.get("next");
+  const forceParam = searchParams.get("forcePasswordChange") === "1";
   const [user, setUser] = useState<AuthUser | null>(null);
   const [sessions, setSessions] = useState<MySession[]>([]);
   const [requests, setRequests] = useState<MyAccessRequest[]>([]);
@@ -82,7 +126,18 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setUser((prev) =>
+        prev ? { ...prev, must_change_password: false } : prev,
+      );
       setPwMsg({ type: "ok", text: "Password updated successfully." });
+      if (
+        nextUrl &&
+        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
+      ) {
+        window.location.href = nextUrl;
+      } else if (forceParam) {
+        router.push("/");
+      }
     } catch (err) {
       setPwMsg({
         type: "err",
@@ -102,27 +157,107 @@ export default function ProfilePage() {
 
   if (loading || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm text-slate-500">Loading Account &amp; Security...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+        <p className="text-sm text-[var(--text-muted)]">
+          Loading Account &amp; Security...
+        </p>
       </main>
     );
   }
+
+  const meetsLength = newPassword.length >= 8;
+  const passwordsMatch =
+    newPassword.length > 0 && newPassword === confirmPassword;
+
+  const forcePasswordChange = forceParam || Boolean(user.must_change_password);
 
   return (
     <AppShell
       user={user}
       title="Account & Security"
-      subtitle="Manage password, active sessions, and application access requests"
+      subtitle="Identity details, credentials, active sessions, and access request history"
       activeNav="profile"
       onLogout={handleLogout}
     >
+      {forcePasswordChange && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: "var(--status-warn-bg)",
+            borderColor: "var(--status-warn-border)",
+            color: "var(--status-warn-text)",
+          }}
+          className="nal-fade-up rounded-xl border px-4 py-3 text-xs font-medium"
+        >
+          Initial password update required. Use your NPK as Current Password and
+          set a new password before opening connected applications.
+        </div>
+      )}
+
+      {/* Identity Overview Card */}
+      <section className="nal-card nal-fade-up flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <span className="nal-brand-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-semibold text-white">
+            {initials(user.name)}
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                {user.name}
+              </h2>
+              {user.npk && (
+                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                  NPK {user.npk}
+                </span>
+              )}
+              <span
+                style={{
+                  backgroundColor: "var(--status-ok-bg)",
+                  borderColor: "var(--status-ok-border)",
+                  color: "var(--status-ok-text)",
+                }}
+                className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+              >
+                {user.is_active ? "Active" : "Suspended"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              {[
+                user.is_synthetic_email ? null : user.email,
+                user.department,
+                user.position ?? null,
+                user.company ?? null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {user.roles.map((r) => (
+            <span
+              key={r}
+              className="rounded-md border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-medium text-[var(--brand-soft-text)]"
+            >
+              {r}
+            </span>
+          ))}
+        </div>
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5">
-          <h2 className="text-sm font-semibold text-slate-900">
+        {/* Password Change */}
+        <section
+          style={{ "--stagger-i": 0 } as CSSProperties}
+          className="nal-card nal-stagger p-5 lg:col-span-5"
+        >
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             Change Password
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Minimum 8 characters. Applies across all SSO modules.
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            Updates your corporate directory password across all connected SSO
+            modules.
           </p>
 
           <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
@@ -132,7 +267,7 @@ export default function ProfilePage() {
               placeholder="Current password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="nal-input w-full px-3 py-2 text-sm"
             />
             <input
               type="password"
@@ -141,7 +276,7 @@ export default function ProfilePage() {
               placeholder="New password (min 8 chars)"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="nal-input w-full px-3 py-2 text-sm"
             />
             <input
               type="password"
@@ -150,16 +285,48 @@ export default function ProfilePage() {
               placeholder="Confirm new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="nal-input w-full px-3 py-2 text-sm"
             />
+
+            <ul className="space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
+              <li
+                className={`flex items-center gap-2 ${
+                  meetsLength
+                    ? "text-[var(--status-ok-text)]"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                <CheckIcon className="h-3.5 w-3.5" />
+                <span>At least 8 characters</span>
+              </li>
+              <li
+                className={`flex items-center gap-2 ${
+                  passwordsMatch
+                    ? "text-[var(--status-ok-text)]"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                <CheckIcon className="h-3.5 w-3.5" />
+                <span>Confirmation matches new password</span>
+              </li>
+            </ul>
 
             {pwMsg && (
               <p
-                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                style={
                   pwMsg.type === "ok"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-red-200 bg-red-50 text-red-700"
-                }`}
+                    ? {
+                        backgroundColor: "var(--status-ok-bg)",
+                        borderColor: "var(--status-ok-border)",
+                        color: "var(--status-ok-text)",
+                      }
+                    : {
+                        backgroundColor: "var(--status-err-bg)",
+                        borderColor: "var(--status-err-border)",
+                        color: "var(--status-err-text)",
+                      }
+                }
+                className="nal-fade-up rounded-lg border px-3 py-2 text-xs font-medium"
               >
                 {pwMsg.text}
               </p>
@@ -167,64 +334,81 @@ export default function ProfilePage() {
 
             <button
               type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+              className="nal-btn-primary px-4 py-2 text-xs"
             >
               Update Password
             </button>
           </form>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-7">
-          <div className="border-b border-slate-200 bg-slate-50 px-5 py-3">
-            <h2 className="text-sm font-semibold text-slate-900">
+        {/* Active Sessions */}
+        <section
+          style={{ "--stagger-i": 1 } as CSSProperties}
+          className="nal-card nal-stagger overflow-hidden lg:col-span-7"
+        >
+          <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-5 py-3">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               Active Sessions ({sessions.length})
             </h2>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-[var(--border-subtle)]">
             {sessions.map((s) => (
               <li
                 key={s.handle}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--bg-surface-hover)]"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-medium text-slate-900">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      {summarizeUserAgent(s.userAgent)}
+                    </span>
+                    <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       {s.ip}
                     </span>
                     {s.isCurrent && (
-                      <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        Current
+                      <span
+                        style={{
+                          backgroundColor: "var(--status-ok-bg)",
+                          borderColor: "var(--status-ok-border)",
+                          color: "var(--status-ok-text)",
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                      >
+                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Current Session
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                  <p className="mt-1 truncate text-[11px] text-[var(--text-muted)]">
+                    Signed in {new Date(s.createdAt).toLocaleString()} ·{" "}
                     {s.userAgent}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Signed in {new Date(s.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => revokeSession(s.handle, s.isCurrent)}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                  className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-xs font-medium text-[var(--status-err-text)] transition-opacity hover:opacity-85"
                 >
-                  Revoke
+                  {s.isCurrent ? "Revoke & Sign Out" : "Revoke"}
                 </button>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-12">
-          <div className="border-b border-slate-200 bg-slate-50 px-5 py-3">
-            <h2 className="text-sm font-semibold text-slate-900">
+        {/* My Access Requests */}
+        <section
+          style={{ "--stagger-i": 2 } as CSSProperties}
+          className="nal-card nal-stagger overflow-hidden lg:col-span-12"
+        >
+          <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-5 py-3">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               My Access Requests ({requests.length})
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
                 <tr>
                   <th className="px-4 py-2.5">Application</th>
                   <th className="px-4 py-2.5">Level</th>
@@ -233,45 +417,69 @@ export default function ProfilePage() {
                   <th className="px-4 py-2.5">Review Note</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {requests.map((r) => (
-                  <tr key={r.id}>
+                  <tr
+                    key={r.id}
+                    className="transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  >
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">
+                      <div className="font-medium text-[var(--text-primary)]">
                         {r.module_name}
                       </div>
-                      <div className="font-mono text-xs text-slate-500">
+                      <div className="font-mono text-xs text-[var(--text-muted)]">
                         {r.module_slug}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">
+                    <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
                       {r.requested_level}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                       {r.reason || "-"}
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded border px-2 py-0.5 text-xs font-semibold ${
+                        style={
                           r.status === "APPROVED"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            ? {
+                                backgroundColor: "var(--status-ok-bg)",
+                                borderColor: "var(--status-ok-border)",
+                                color: "var(--status-ok-text)",
+                              }
                             : r.status === "REJECTED"
-                              ? "border-red-200 bg-red-50 text-red-700"
-                              : "border-amber-200 bg-amber-50 text-amber-700"
-                        }`}
+                              ? {
+                                  backgroundColor: "var(--status-err-bg)",
+                                  borderColor: "var(--status-err-border)",
+                                  color: "var(--status-err-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--status-warn-bg)",
+                                  borderColor: "var(--status-warn-border)",
+                                  color: "var(--status-warn-text)",
+                                }
+                        }
+                        className="rounded border px-2 py-0.5 text-xs font-semibold"
                       >
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                       {r.review_note || "-"}
                     </td>
                   </tr>
                 ))}
                 {requests.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-400">
-                      No access requests submitted yet.
+                    <td colSpan={5} className="px-4 py-8 text-center">
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No access requests submitted yet.
+                      </p>
+                      <Link
+                        href="/"
+                        className="mt-2 inline-block text-xs font-medium text-[var(--brand-soft-text)] hover:underline"
+                      >
+                        Browse Applications →
+                      </Link>
                     </td>
                   </tr>
                 )}
@@ -281,5 +489,21 @@ export default function ProfilePage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+          <p className="text-sm text-[var(--text-muted)]">
+            Loading Account &amp; Security...
+          </p>
+        </main>
+      }
+    >
+      <ProfileContent />
+    </Suspense>
   );
 }

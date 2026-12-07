@@ -9,17 +9,44 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InfraService } from '../infra.service';
+import { HR_UNITS_JSON_SUBQUERY, USER_ORG_JOINS_SQL } from '../db/org-schema';
 import { AccessLevel, PolicyService, UserModuleView } from '../iam/policy.service';
-import { hashPassword, randomToken, verifyPassword } from './crypto.util';
+import {
+  hashPassword,
+  isBcryptHash,
+  randomToken,
+  verifyPassword,
+} from './crypto.util';
 
 export const SESSION_COOKIE = 'iam_sid';
 const SESSION_TTL_SEC = 60 * 60 * 24;
 const LOGIN_RL_WINDOW_SEC = 60 * 15;
 const LOGIN_RL_MAX_ATTEMPTS = 5;
 
+export interface HrUnitClaim {
+  employee_id: number;
+  company: string | null;
+  plant_code: string | null;
+  division: string | null;
+  department: string | null;
+  section: string | null;
+  sub_section: string | null;
+  position: string | null;
+}
+
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  npk: string | null;
+  plant_code: string | null;
+  company: string | null;
+  position: string | null;
+  division: string | null;
+  section: string | null;
+  sub_section: string | null;
+  hr_units: HrUnitClaim[];
+  must_change_password: boolean;
+  is_synthetic_email: boolean;
   name: string;
   department: string;
   is_active: boolean;
@@ -42,11 +69,12 @@ export class AuthService {
   ) {}
 
   async login(
-    email: string,
+    identifier: string,
     password: string,
     meta: { ip?: string; userAgent?: string } = {},
   ): Promise<{ sid: string; user: AuthenticatedUser }> {
-    const normalizedEmail = email.trim().toLowerCase();
+    const rawIdentifier = identifier.trim();
+    const normalizedEmail = rawIdentifier.toLowerCase();
     const ip = meta.ip || 'unknown';
     const userAgent = (meta.userAgent || 'Unknown client').slice(0, 200);
     const rlKey = `iam:rl:login:${normalizedEmail}:${ip}`;
@@ -70,8 +98,15 @@ export class AuthService {
       password_hash: string;
       is_active: boolean;
     }>(
-      `SELECT id, email, name, password_hash, is_active FROM users WHERE email = $1`,
-      [normalizedEmail],
+      `SELECT u.id, u.email, u.name, u.password_hash, u.is_active
+       FROM users u
+       LEFT JOIN user_email_aliases uea ON uea.user_id = u.id
+       WHERE LOWER(u.email) = $1
+          OR LOWER(uea.email) = $1
+          OR (u.npk IS NOT NULL AND UPPER(u.npk) = UPPER($2))
+       ORDER BY (LOWER(u.email) = $1) DESC
+       LIMIT 1`,
+      [normalizedEmail, rawIdentifier],
     );
 
     const row = res.rows[0];
@@ -93,6 +128,13 @@ export class AuthService {
         ip,
       });
       throw new UnauthorizedException('User account is inactive');
+    }
+
+    if (isBcryptHash(row.password_hash)) {
+      await this.infra.pg.query(
+        'UPDATE users SET password_hash = $2 WHERE id = $1',
+        [row.id, hashPassword(password)],
+      );
     }
 
     await this.infra.redis.del(rlKey);
@@ -257,7 +299,7 @@ export class AuthService {
       throw new UnauthorizedException('Current password is incorrect');
     }
     await this.infra.pg.query(
-      'UPDATE users SET password_hash = $2 WHERE id = $1',
+      'UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1',
       [userId, hashPassword(newPassword)],
     );
     await this.infra.recordAudit(userId, 'PASSWORD_CHANGED');
@@ -347,22 +389,70 @@ export class AuthService {
     return { user, modules };
   }
 
+  async getSessionHandle(sid: string | undefined): Promise<string | null> {
+    if (!sid) return null;
+    const raw = await this.infra.redis.get(`iam:sess:${sid}`);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredSession>;
+      return parsed.handle ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async isSsoSessionActive(
+    userId: string,
+    handle?: string,
+  ): Promise<boolean> {
+    const res = await this.infra.pg.query<{ is_active: boolean }>(
+      'SELECT is_active FROM users WHERE id = $1',
+      [userId],
+    );
+    if (!res.rows[0]?.is_active) return false;
+    if (handle) {
+      const exists = await this.infra.redis.exists(`iam:sess_handle:${handle}`);
+      if (exists !== 1) return false;
+    }
+    return true;
+  }
+
   async loadUserById(userId: string): Promise<AuthenticatedUser | null> {
     const res = await this.infra.pg.query<{
       id: string;
       email: string;
+      npk: string | null;
+      plant_code: string | null;
+      company: string | null;
+      position: string | null;
+      division: string | null;
+      section: string | null;
+      sub_section: string | null;
+      hr_units: HrUnitClaim[];
+      must_change_password: boolean;
+      is_synthetic_email: boolean;
       name: string;
       department: string;
       is_active: boolean;
       roles: string[];
     }>(
-      `SELECT u.id, u.email, u.name, u.department, u.is_active,
-              COALESCE(array_agg(r.name) FILTER (WHERE r.name IS NOT NULL), '{}') AS roles
+      `SELECT u.id, u.email, u.npk, u.plant_code, c.code AS company, u.position,
+              dv.name AS division, s.name AS section, ss.name AS sub_section,
+              u.must_change_password, u.is_synthetic_email,
+              u.name, COALESCE(d.name, 'General') AS department, u.is_active,
+              ${HR_UNITS_JSON_SUBQUERY},
+              COALESCE(
+                (
+                  SELECT array_agg(r.name ORDER BY r.name ASC)
+                  FROM user_roles ur
+                  JOIN roles r ON r.id = ur.role_id
+                  WHERE ur.user_id = u.id
+                ),
+                '{}'
+              ) AS roles
        FROM users u
-       LEFT JOIN user_roles ur ON ur.user_id = u.id
-       LEFT JOIN roles r ON r.id = ur.role_id
-       WHERE u.id = $1
-       GROUP BY u.id`,
+       ${USER_ORG_JOINS_SQL}
+       WHERE u.id = $1`,
       [userId],
     );
     return res.rows[0] ?? null;

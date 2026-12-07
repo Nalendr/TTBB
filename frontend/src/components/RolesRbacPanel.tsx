@@ -64,28 +64,28 @@ export function RolesRbacPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="nal-fade-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[var(--text-muted)]">
           {roles.length} roles · {modules.length} applications
         </p>
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="nal-btn-primary px-4 py-2 text-sm"
         >
           Create Role
         </button>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-4">
-          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="nal-card overflow-hidden lg:col-span-4">
+          <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
               Directory Roles ({roles.length})
             </h3>
           </div>
-          <div className="max-h-[336px] divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-[336px] divide-y divide-[var(--border-subtle)] overflow-y-auto">
             {roles.map((r) => {
               const active = selectedRole?.id === r.id;
               return (
@@ -94,26 +94,30 @@ export function RolesRbacPanel({
                   type="button"
                   onClick={() => setSelectedRoleId(r.id)}
                   className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-                    active ? "bg-blue-50/80" : "hover:bg-slate-50"
+                    active
+                      ? "bg-[var(--brand-soft)]"
+                      : "hover:bg-[var(--bg-surface-hover)]"
                   }`}
                 >
                   <div className="min-w-0">
                     <div
                       className={`truncate text-sm font-semibold ${
-                        active ? "text-blue-700" : "text-slate-900"
+                        active
+                          ? "text-[var(--brand-soft-text)]"
+                          : "text-[var(--text-primary)]"
                       }`}
                     >
                       {r.name}
                     </div>
-                    <div className="truncate text-xs text-slate-500">
+                    <div className="truncate text-xs text-[var(--text-muted)]">
                       {r.description || "No description"}
                     </div>
                   </div>
                   <span
                     className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium ${
                       active
-                        ? "border-blue-200 bg-white text-blue-700"
-                        : "border-slate-200 bg-slate-50 text-slate-600"
+                        ? "border-[var(--brand-soft-border)] bg-[var(--bg-surface)] text-[var(--brand-soft-text)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
                     }`}
                   >
                     {r.permissions.length}/{modules.length}
@@ -124,22 +128,29 @@ export function RolesRbacPanel({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-8">
+        <div className="nal-card overflow-hidden lg:col-span-8">
           {selectedRole ? (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                   Permissions for{" "}
-                  <span className="font-mono lowercase text-blue-700">
+                  <span className="font-mono lowercase text-[var(--brand-soft-text)]">
                     {selectedRole.name}
                   </span>
                 </h3>
-                <span className="text-xs text-slate-500">
-                  {selectedRole.permissions.length} of {modules.length} enabled
-                </span>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)]">
+                  <span>
+                    <strong className="text-[var(--text-secondary)]">read</strong> View ·{" "}
+                    <strong className="text-[var(--text-secondary)]">write</strong> CRUD ·{" "}
+                    <strong className="text-[var(--text-secondary)]">admin</strong> Full
+                  </span>
+                  <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono">
+                    {selectedRole.permissions.length}/{modules.length}
+                  </span>
+                </div>
               </div>
 
-              <ul className="max-h-[336px] divide-y divide-slate-100 overflow-y-auto">
+              <ul className="max-h-[336px] divide-y divide-[var(--border-subtle)] overflow-y-auto">
                 {modules.map((m) => {
                   const perm = selectedRole.permissions.find(
                     (p) => p.module_id === m.id,
@@ -150,7 +161,7 @@ export function RolesRbacPanel({
                   return (
                     <li
                       key={m.id}
-                      className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 px-4 py-2.5 transition-colors hover:bg-[var(--bg-surface-hover)] sm:flex-row sm:items-center sm:justify-between"
                     >
                       <label className="flex cursor-pointer items-center gap-3">
                         <input
@@ -163,13 +174,13 @@ export function RolesRbacPanel({
                               e.target.checked ? "read" : "none",
                             )
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                          className="h-4 w-4 rounded border-[var(--border-strong)] accent-blue-600"
                         />
                         <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight text-slate-900">
+                          <div className="text-sm font-medium leading-tight text-[var(--text-primary)]">
                             {m.name}
                           </div>
-                          <div className="font-mono text-[11px] text-slate-500">
+                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
                             {m.slug}
                           </div>
                         </div>
@@ -177,17 +188,17 @@ export function RolesRbacPanel({
 
                       <fieldset
                         aria-label={`${selectedRole.name} access level for ${m.name}`}
-                        className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                        className="inline-flex shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-0.5"
                       >
                         {LEVELS.map((lvl) => {
                           const checked = currentLevel === lvl;
                           return (
                             <label
                               key={lvl}
-                              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-all duration-150 ${
                                 checked
-                                  ? "bg-blue-600 text-white shadow-2xs"
-                                  : "text-slate-600 hover:text-slate-900"
+                                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xs"
+                                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                               }`}
                             >
                               <input
@@ -211,7 +222,7 @@ export function RolesRbacPanel({
               </ul>
             </>
           ) : (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-8 text-center text-sm text-[var(--text-muted)]">
               Select or create a role to configure permissions.
             </div>
           )}
@@ -221,18 +232,18 @@ export function RolesRbacPanel({
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
             onClick={() => setShowCreateModal(false)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Create Directory Role
               </h2>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -244,26 +255,26 @@ export function RolesRbacPanel({
                 placeholder="Role name (e.g. security-auditor)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <input
                 type="text"
                 placeholder="Description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="nal-input w-full px-3 py-2 text-sm"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="nal-btn-secondary px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                  className="nal-btn-primary px-4 py-2 text-xs"
                 >
                   Create Role
                 </button>

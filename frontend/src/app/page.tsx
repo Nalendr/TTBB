@@ -1,6 +1,14 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CSSProperties,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import {
@@ -20,31 +28,52 @@ interface MyRequestSummary {
   status: "PENDING" | "APPROVED" | "REJECTED";
 }
 
-const SOURCE_META: Record<string, { label: string; cls: string }> = {
+const SOURCE_META: Record<string, { label: string; style: CSSProperties }> = {
   RBAC: {
     label: "RBAC",
-    cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    style: {
+      backgroundColor: "var(--status-ok-bg)",
+      borderColor: "var(--status-ok-border)",
+      color: "var(--status-ok-text)",
+    },
   },
   CUSTOM_ALLOW: {
     label: "Custom Allow",
-    cls: "border-blue-200 bg-blue-50 text-blue-700",
+    style: {
+      backgroundColor: "var(--brand-soft)",
+      borderColor: "var(--brand-soft-border)",
+      color: "var(--brand-soft-text)",
+    },
   },
   CUSTOM_DENY: {
     label: "Custom Deny",
-    cls: "border-red-200 bg-red-50 text-red-700",
+    style: {
+      backgroundColor: "var(--status-err-bg)",
+      borderColor: "var(--status-err-border)",
+      color: "var(--status-err-text)",
+    },
   },
   NO_PERMISSION: {
     label: "Restricted",
-    cls: "border-slate-200 bg-slate-100 text-slate-600",
+    style: {
+      backgroundColor: "var(--status-neutral-bg)",
+      borderColor: "var(--status-neutral-border)",
+      color: "var(--status-neutral-text)",
+    },
   },
   INACTIVE: {
     label: "Disabled",
-    cls: "border-amber-200 bg-amber-50 text-amber-700",
+    style: {
+      backgroundColor: "var(--status-warn-bg)",
+      borderColor: "var(--status-warn-border)",
+      color: "var(--status-warn-text)",
+    },
   },
 };
 
 export default function PortalPage() {
   const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<MeResponse | null>(null);
   const [pendingModIds, setPendingModIds] = useState<Set<string>>(
     () => new Set(),
@@ -83,6 +112,18 @@ export default function PortalPage() {
     void loadPortal();
   }, [loadPortal]);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key !== "/") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   async function handleLogout() {
     Object.keys(sessionStorage)
       .filter((k) => k.startsWith("module_session:") || k.startsWith("pkce:"))
@@ -93,8 +134,10 @@ export default function PortalPage() {
 
   function launchModule(mod: UserModule) {
     const callback = mod.redirect_uris[0];
-    if (callback) {
+    if (callback && callback.startsWith(window.location.origin)) {
       void startSsoLogin(mod.slug, callback);
+    } else if (callback && callback.endsWith("/api/auth/sso/callback")) {
+      window.location.href = callback.replace(/\/callback$/, "/login");
     } else {
       window.location.href = mod.base_url;
     }
@@ -137,10 +180,21 @@ export default function PortalPage() {
     });
   }, [data, search, filter]);
 
+  const authorizedModules = useMemo(
+    () => filteredModules.filter((m) => m.decision.allowed),
+    [filteredModules],
+  );
+  const restrictedModules = useMemo(
+    () => filteredModules.filter((m) => !m.decision.allowed),
+    [filteredModules],
+  );
+
   if (loading || !data) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm text-slate-500">Verifying directory session...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+        <p className="text-sm text-[var(--text-muted)]">
+          Verifying directory session...
+        </p>
       </main>
     );
   }
@@ -153,6 +207,135 @@ export default function PortalPage() {
       m.decision.source === "CUSTOM_DENY",
   ).length;
 
+  const stats = [
+    {
+      label: "Authorized Apps",
+      value: authorizedCount,
+      accent: "from-blue-500 to-cyan-400",
+    },
+    {
+      label: "Restricted Apps",
+      value: restrictedCount,
+      accent: "from-slate-400 to-slate-500",
+    },
+    {
+      label: "Assigned Roles",
+      value: data.user.roles.length,
+      accent: "from-indigo-500 to-blue-500",
+    },
+    {
+      label: "Policy Overrides",
+      value: overrideCount,
+      accent: "from-cyan-500 to-teal-400",
+    },
+  ];
+
+  function renderAppCard(mod: UserModule, idx: number, restrictedCard: boolean) {
+    const { decision } = mod;
+    const badge = SOURCE_META[decision.source] ?? SOURCE_META.NO_PERMISSION;
+    const isPending = pendingModIds.has(mod.id);
+
+    return (
+      <article
+        key={mod.id}
+        style={{ "--stagger-i": idx } as CSSProperties}
+        className={`nal-card nal-card-interactive nal-stagger group flex flex-col justify-between p-5 ${
+          restrictedCard ? "bg-[var(--bg-surface-muted)]" : ""
+        }`}
+      >
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold transition-transform duration-200 group-hover:scale-105 ${
+                  decision.allowed
+                    ? "nal-brand-badge text-white"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                }`}
+              >
+                {mod.name.slice(0, 2).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {mod.name}
+                </h3>
+                <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+                  {mod.slug}
+                </p>
+              </div>
+            </div>
+            <span
+              style={badge.style}
+              className="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+            >
+              {badge.label}
+              {decision.accessLevel ? ` · ${decision.accessLevel}` : ""}
+            </span>
+          </div>
+
+          <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+            {mod.description || "Registered OIDC target application"}
+          </p>
+
+          <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-2.5 py-1.5 text-xs text-[var(--text-muted)]">
+            {decision.reason}
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">
+            OIDC · PKCE
+          </span>
+          {decision.allowed ? (
+            <button
+              type="button"
+              onClick={() => launchModule(mod)}
+              className="nal-btn-primary group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+            >
+              <span>Launch App</span>
+              <ExternalLinkIcon className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              {isPending ? (
+                <span
+                  style={{
+                    backgroundColor: "var(--status-warn-bg)",
+                    borderColor: "var(--status-warn-border)",
+                    color: "var(--status-warn-text)",
+                  }}
+                  className="rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                >
+                  Pending Review
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReqError("");
+                    setRequestTarget(mod);
+                  }}
+                  className="rounded-lg border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--brand-soft-text)] transition-colors hover:brightness-110"
+                >
+                  Request Access
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => launchModule(mod)}
+                className="nal-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                title="Test SSO Policy Enforcement (403)"
+                aria-label={`Test policy enforcement for ${mod.name}`}
+              >
+                <LockIcon className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </article>
+    );
+  }
+
   return (
     <AppShell
       user={data.user}
@@ -161,54 +344,105 @@ export default function PortalPage() {
       activeNav="apps"
       onLogout={handleLogout}
     >
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">
-            Authorized Apps
+      {/* Workspace Context Welcome Banner */}
+      <section className="nal-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+              Welcome back, {data.user.name}
+            </h2>
+            {data.user.npk && (
+              <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                NPK {data.user.npk}
+              </span>
+            )}
           </div>
-          <div className="mt-1 text-2xl font-semibold text-slate-900">
-            {authorizedCount}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <span>{data.user.department}</span>
+            <span>·</span>
+            {data.user.roles.length > 0 ? (
+              data.user.roles.map((r) => (
+                <span
+                  key={r}
+                  className="rounded-md border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 font-medium text-[var(--brand-soft-text)]"
+                >
+                  {r}
+                </span>
+              ))
+            ) : (
+              <span>No roles assigned</span>
+            )}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">
-            Restricted Apps
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-slate-900">
-            {restrictedCount}
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">
-            Assigned Roles
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-slate-900">
-            {data.user.roles.length}
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">
-            Policy Overrides
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-slate-900">
-            {overrideCount}
-          </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {pendingModIds.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilter("restricted")}
+              style={{
+                backgroundColor: "var(--status-warn-bg)",
+                borderColor: "var(--status-warn-border)",
+                color: "var(--status-warn-text)",
+              }}
+              className="rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-85"
+            >
+              {pendingModIds.size} Pending Request
+              {pendingModIds.size > 1 ? "s" : ""}
+            </button>
+          )}
+          <span className="text-xs text-[var(--text-muted)]">
+            Press <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px]">/</kbd> to search
+          </span>
         </div>
       </section>
 
-      <section className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Summary KPI Strip */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {stats.map((s, idx) => (
+          <div
+            key={s.label}
+            style={{ "--stagger-i": idx } as CSSProperties}
+            className="nal-card nal-stagger relative overflow-hidden p-4"
+          >
+            <div
+              className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${s.accent}`}
+            />
+            <div className="text-xs font-medium text-[var(--text-muted)]">
+              {s.label}
+            </div>
+            <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+              {s.value}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Search & Filter Controls */}
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
+            ref={searchInputRef}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter applications..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            placeholder="Search by app name, slug, or description..."
+            className="nal-input w-full py-2 pl-9 pr-8 text-sm"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+        <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
           {(
             [
               { key: "all", label: `All (${data.modules.length})` },
@@ -220,10 +454,10 @@ export default function PortalPage() {
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1 text-xs font-medium transition-all duration-150 ${
                 filter === item.key
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}
@@ -232,131 +466,97 @@ export default function PortalPage() {
         </div>
       </section>
 
-      <section className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredModules.map((mod) => {
-          const { decision } = mod;
-          const badge = SOURCE_META[decision.source] ?? SOURCE_META.NO_PERMISSION;
-          const isPending = pendingModIds.has(mod.id);
-
-          return (
-            <div
-              key={mod.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
-                        decision.allowed
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {mod.name.slice(0, 2).toUpperCase()}
-                    </span>
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-900">
-                        {mod.name}
-                      </h2>
-                      <p className="font-mono text-xs text-slate-400">
-                        {mod.slug}
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}
+      {/* Grouped Application Sections */}
+      {filteredModules.length === 0 ? (
+        <div className="nal-card flex flex-col items-center justify-center gap-3 border-dashed p-10 text-center">
+          <p className="text-sm text-[var(--text-muted)]">
+            No applications match your current search or filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilter("all");
+            }}
+            className="nal-btn-secondary px-3.5 py-1.5 text-xs"
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {authorizedModules.length > 0 && (
+            <section aria-labelledby="authorized-apps-heading" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <h2
+                    id="authorized-apps-heading"
+                    className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
                   >
-                    {badge.label}
-                    {decision.accessLevel ? ` · ${decision.accessLevel}` : ""}
-                  </span>
+                    Ready to Launch ({authorizedModules.length})
+                  </h2>
                 </div>
-
-                <p className="mt-3 text-sm text-slate-600">
-                  {mod.description || "Registered OIDC target application"}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">{decision.reason}</p>
               </div>
-
-              <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <span className="text-xs text-slate-400">OIDC · PKCE</span>
-                {decision.allowed ? (
-                  <button
-                    type="button"
-                    onClick={() => launchModule(mod)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700"
-                  >
-                    <span>Launch App</span>
-                    <ExternalLinkIcon className="h-3.5 w-3.5" />
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    {isPending ? (
-                      <span className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700">
-                        Pending Review
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReqError("");
-                          setRequestTarget(mod);
-                        }}
-                        className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                      >
-                        Request Access
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => launchModule(mod)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                      title="Test SSO Policy Enforcement"
-                    >
-                      <LockIcon className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {authorizedModules.map((mod, idx) =>
+                  renderAppCard(mod, idx, false),
                 )}
               </div>
-            </div>
-          );
-        })}
+            </section>
+          )}
 
-        {filteredModules.length === 0 && (
-          <div className="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            No applications match the current filter.
-          </div>
-        )}
-      </section>
+          {restrictedModules.length > 0 && (
+            <section aria-labelledby="restricted-apps-heading" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-slate-400" />
+                  <h2
+                    id="restricted-apps-heading"
+                    className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+                  >
+                    Restricted — Access Required ({restrictedModules.length})
+                  </h2>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {restrictedModules.map((mod, idx) =>
+                  renderAppCard(mod, idx + authorizedModules.length, true),
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
 
       {requestTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
             onClick={() => setRequestTarget(null)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Request Access — {requestTarget.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setRequestTarget(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={submitAccessRequest} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
                   Access Level Needed
                 </label>
                 <select
                   value={reqLevel}
                   onChange={(e) => setReqLevel(e.target.value as AccessLevel)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="nal-input mt-1 w-full px-3 py-2 text-sm"
                 >
                   <option value="read">read</option>
                   <option value="write">write</option>
@@ -364,7 +564,7 @@ export default function PortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
                   Business Justification
                 </label>
                 <textarea
@@ -373,11 +573,11 @@ export default function PortalPage() {
                   placeholder="Why do you need access to this application?"
                   value={reqReason}
                   onChange={(e) => setReqReason(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="nal-input mt-1 w-full px-3 py-2 text-sm"
                 />
               </div>
               {reqError && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs text-[var(--status-err-text)]">
                   {reqError}
                 </p>
               )}
@@ -385,14 +585,11 @@ export default function PortalPage() {
                 <button
                   type="button"
                   onClick={() => setRequestTarget(null)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="nal-btn-secondary px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
-                >
+                <button type="submit" className="nal-btn-primary px-4 py-2 text-xs">
                   Submit Request
                 </button>
               </div>

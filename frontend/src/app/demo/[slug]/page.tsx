@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { BrandShieldIcon, CheckIcon } from "@/components/icons";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { startSsoLogin } from "@/lib/pkce";
 
 export default function DemoModulePage() {
@@ -25,10 +26,13 @@ export default function DemoModulePage() {
 
   if (!checked || !claims) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm text-slate-600">
+      <main className="nal-ambient-mesh flex min-h-screen items-center justify-center p-6">
+        <div className="nal-card nal-fade-up relative z-10 px-6 py-4 text-sm text-[var(--text-secondary)]">
           Initiating OIDC PKCE handshake for{" "}
-          <span className="font-mono font-medium text-slate-900">{slug}</span>...
+          <span className="font-mono font-medium text-[var(--text-primary)]">
+            {slug}
+          </span>
+          ...
         </div>
       </main>
     );
@@ -37,56 +41,70 @@ export default function DemoModulePage() {
   const summaryRows: Array<[string, string]> = [
     ["Subject (sub)", String(claims.sub ?? "-")],
     ["Email", String(claims.email ?? "-")],
+    ["NPK", String(claims.npk ?? "-")],
     ["Name", String(claims.name ?? "-")],
     ["Department", String(claims.department ?? "-")],
     ["Module (aud)", String(claims.module ?? "-")],
     ["Access Level", String(claims.access_level ?? "-")],
     [
       "Roles",
-      Array.isArray(claims.roles) ? claims.roles.join(", ") : String(claims.roles ?? "-"),
+      Array.isArray(claims.roles)
+        ? claims.roles.join(", ")
+        : String(claims.roles ?? "-"),
     ],
   ];
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10">
-      <div className="mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+    <main className="nal-ambient-mesh min-h-screen px-4 py-10">
+      <div className="fixed right-4 top-4 z-20">
+        <ThemeToggle />
+      </div>
+
+      <div className="nal-card nal-fade-up relative z-10 mx-auto max-w-2xl p-6 shadow-[var(--shadow-overlay)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <span className="nal-brand-badge flex h-9 w-9 items-center justify-center rounded-xl text-white">
               <BrandShieldIcon className="h-4 w-4" />
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-semibold text-slate-900">{slug}</h1>
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                <h1 className="text-base font-semibold text-[var(--text-primary)]">
+                  {slug}
+                </h1>
+                <span
+                  style={{
+                    backgroundColor: "var(--status-ok-bg)",
+                    borderColor: "var(--status-ok-border)",
+                    color: "var(--status-ok-text)",
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                >
                   <CheckIcon className="h-3 w-3" />
                   OIDC Verified
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--text-muted)]">
                 Target module authenticated via Nal Identity SSO
               </p>
             </div>
           </div>
 
-          <Link
-            href="/"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
+          <Link href="/" className="nal-btn-secondary px-3 py-1.5 text-xs">
             Back to Portal
           </Link>
         </div>
 
         <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-          {summaryRows.map(([k, v]) => (
+          {summaryRows.map(([k, v], idx) => (
             <div
               key={k}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"
+              style={{ "--stagger-i": idx } as CSSProperties}
+              className="nal-stagger rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2.5"
             >
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
                 {k}
               </dt>
-              <dd className="mt-0.5 truncate font-mono text-xs font-medium text-slate-900">
+              <dd className="mt-0.5 truncate font-mono text-xs font-medium text-[var(--text-primary)]">
                 {v}
               </dd>
             </div>
@@ -94,10 +112,10 @@ export default function DemoModulePage() {
         </dl>
 
         <div className="mt-5">
-          <div className="mb-1.5 text-xs font-medium text-slate-600">
+          <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
             Raw Verified OIDC Claims
           </div>
-          <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-900 p-4 font-mono text-xs text-slate-100">
+          <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-slate-950 p-4 font-mono text-xs text-cyan-100">
             {JSON.stringify(claims, null, 2)}
           </pre>
         </div>
@@ -110,7 +128,7 @@ export default function DemoModulePage() {
               const callback = `${window.location.origin}/demo/${slug}/callback`;
               void startSsoLogin(slug, callback);
             }}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="nal-btn-secondary px-3 py-1.5 text-xs"
           >
             Re-authenticate via SSO
           </button>

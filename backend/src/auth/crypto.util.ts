@@ -1,3 +1,4 @@
+/// <reference path="../types/bcryptjs.d.ts" />
 import {
   createHash,
   createPublicKey,
@@ -9,6 +10,15 @@ import {
   timingSafeEqual,
   verify,
 } from 'node:crypto';
+import * as bcrypt from 'bcryptjs';
+
+export function isBcryptHash(stored: string): boolean {
+  return (
+    stored.startsWith('$2y$') ||
+    stored.startsWith('$2a$') ||
+    stored.startsWith('$2b$')
+  );
+}
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
@@ -17,10 +27,25 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
+  if (!password || !stored) return false;
+  if (isBcryptHash(stored)) {
+    // php/Laravel $2y$ uses the same algorithm as bcryptjs $2a$
+    const normalized = stored.startsWith('$2y$')
+      ? `$2a$${stored.slice(4)}`
+      : stored;
+    return bcrypt.compareSync(password, normalized);
+  }
   const parts = stored.split(':');
   if (parts.length !== 2) return false;
   const [salt, expectedHex] = parts;
-  if (!salt || !expectedHex) return false;
+  if (
+    !salt ||
+    !expectedHex ||
+    expectedHex.length % 2 !== 0 ||
+    !/^[0-9a-f]+$/i.test(expectedHex)
+  ) {
+    return false;
+  }
   const actual = scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   return actual.length === expected.length && timingSafeEqual(actual, expected);

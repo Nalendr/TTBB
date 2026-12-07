@@ -214,7 +214,12 @@ export class PolicyService {
         department: string;
         is_active: boolean;
       }>(
-        'SELECT id, email, name, department, is_active FROM users WHERE id = $1',
+        `SELECT u.id, u.email, u.name,
+                COALESCE(d.name, 'General') AS department,
+                u.is_active
+         FROM users u
+         LEFT JOIN departments d ON d.id = u.department_id
+         WHERE u.id = $1`,
         [userId],
       ),
       this.infra.pg.query<ModuleRecord>(

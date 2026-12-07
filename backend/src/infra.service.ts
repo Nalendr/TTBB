@@ -2,7 +2,9 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { generateRsaSigningKey, hashPassword } from './auth/crypto.util';
-import { seedDepartmentsAndEmployees } from './db/directory-seed';
+import { runMigrations } from './db/migrate';
+import { ensureDepartment } from './db/org-schema';
+import { seedQiraDirectory } from './db/qira-seed';
 
 @Injectable()
 export class InfraService implements OnModuleInit, OnModuleDestroy {
@@ -25,93 +27,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async initSchemaAndSeed(): Promise<void> {
-    await this.pg.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        email TEXT UNIQUE NOT NULL,
-        name TEXT NOT NULL,
-        department TEXT NOT NULL DEFAULT 'General',
-        password_hash TEXT NOT NULL,
-        is_active BOOLEAN NOT NULL DEFAULT true,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'General';
-
-      CREATE TABLE IF NOT EXISTS roles (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        name TEXT UNIQUE NOT NULL,
-        description TEXT NOT NULL DEFAULT '',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-
-      CREATE TABLE IF NOT EXISTS user_roles (
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-        PRIMARY KEY (user_id, role_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS modules (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        slug TEXT UNIQUE NOT NULL,
-        name TEXT NOT NULL,
-        description TEXT NOT NULL DEFAULT '',
-        base_url TEXT NOT NULL,
-        redirect_uris TEXT[] NOT NULL DEFAULT '{}',
-        client_secret_hash TEXT,
-        is_active BOOLEAN NOT NULL DEFAULT true,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-
-      CREATE TABLE IF NOT EXISTS role_module_permissions (
-        role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-        module_id UUID NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
-        access_level TEXT NOT NULL DEFAULT 'read' CHECK (access_level IN ('read', 'write', 'admin')),
-        PRIMARY KEY (role_id, module_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS user_module_rules (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        module_id UUID NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
-        effect TEXT NOT NULL CHECK (effect IN ('ALLOW', 'DENY')),
-        access_level TEXT NOT NULL DEFAULT 'read' CHECK (access_level IN ('read', 'write', 'admin')),
-        reason TEXT NOT NULL DEFAULT '',
-        expires_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        UNIQUE (user_id, module_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS signing_keys (
-        kid TEXT PRIMARY KEY,
-        public_jwk JSONB NOT NULL,
-        private_pem TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID REFERENCES users(id) ON DELETE SET NULL,
-        event TEXT NOT NULL,
-        module_slug TEXT,
-        detail JSONB NOT NULL DEFAULT '{}',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-
-      CREATE TABLE IF NOT EXISTS access_requests (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        module_id UUID NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
-        requested_level TEXT NOT NULL DEFAULT 'read' CHECK (requested_level IN ('read', 'write', 'admin')),
-        reason TEXT NOT NULL DEFAULT '',
-        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
-        reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
-        review_note TEXT NOT NULL DEFAULT '',
-        expires_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        reviewed_at TIMESTAMPTZ
-      );
-    `);
+    await runMigrations(this.pg);
 
     const keyCount = await this.pg.query<{ count: string }>(
       'SELECT COUNT(*)::text AS count FROM signing_keys',
@@ -130,7 +46,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
     if (userCount.rows[0]?.count === '0') {
       await this.seedDefaults();
     }
-    await seedDepartmentsAndEmployees(this.pg);
+    await seedQiraDirectory(this.pg);
   }
 
   private async seedDefaults(): Promise<void> {
@@ -148,13 +64,16 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
         `INSERT INTO roles (name, description) VALUES ('viewer', 'Read-only viewer role')`,
       );
 
+      const itDeptId = await ensureDepartment(client, 'IT Security');
+      const engDeptId = await ensureDepartment(client, 'Engineering');
+
       const adminUser = await client.query<{ id: string }>(
-        `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-        ['admin@nal.local', 'Portal Admin', hashPassword('Admin123!')],
+        `INSERT INTO users (email, name, department_id, password_hash) VALUES ($1, $2, $3, $4) RETURNING id`,
+        ['admin@nal.local', 'Portal Admin', itDeptId, hashPassword('Admin123!')],
       );
       const aliceUser = await client.query<{ id: string }>(
-        `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-        ['alice@nal.local', 'Alice Employee', hashPassword('User123!')],
+        `INSERT INTO users (email, name, department_id, password_hash) VALUES ($1, $2, $3, $4) RETURNING id`,
+        ['alice@nal.local', 'Alice Employee', engDeptId, hashPassword('User123!')],
       );
 
       await client.query(
