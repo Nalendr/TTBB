@@ -25,6 +25,14 @@ export interface AuthUser {
   id: string;
   email: string;
   npk: string | null;
+  plant_code?: string | null;
+  company?: string | null;
+  position?: string | null;
+  division?: string | null;
+  section?: string | null;
+  sub_section?: string | null;
+  must_change_password?: boolean;
+  is_synthetic_email?: boolean;
   name: string;
   department: string;
   is_active: boolean;

@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { CSSProperties, FormEvent, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  CSSProperties,
+  FormEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { CheckIcon } from "@/components/icons";
 import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
@@ -58,8 +65,11 @@ function initials(name: string): string {
     .join("");
 }
 
-export default function ProfilePage() {
+function ProfileContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextUrl = searchParams.get("next");
+  const forceParam = searchParams.get("forcePasswordChange") === "1";
   const [user, setUser] = useState<AuthUser | null>(null);
   const [sessions, setSessions] = useState<MySession[]>([]);
   const [requests, setRequests] = useState<MyAccessRequest[]>([]);
@@ -116,7 +126,18 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setUser((prev) =>
+        prev ? { ...prev, must_change_password: false } : prev,
+      );
       setPwMsg({ type: "ok", text: "Password updated successfully." });
+      if (
+        nextUrl &&
+        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
+      ) {
+        window.location.href = nextUrl;
+      } else if (forceParam) {
+        router.push("/");
+      }
     } catch (err) {
       setPwMsg({
         type: "err",
@@ -148,6 +169,8 @@ export default function ProfilePage() {
   const passwordsMatch =
     newPassword.length > 0 && newPassword === confirmPassword;
 
+  const forcePasswordChange = forceParam || Boolean(user.must_change_password);
+
   return (
     <AppShell
       user={user}
@@ -156,6 +179,21 @@ export default function ProfilePage() {
       activeNav="profile"
       onLogout={handleLogout}
     >
+      {forcePasswordChange && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: "var(--status-warn-bg)",
+            borderColor: "var(--status-warn-border)",
+            color: "var(--status-warn-text)",
+          }}
+          className="nal-fade-up rounded-xl border px-4 py-3 text-xs font-medium"
+        >
+          Initial password update required. Use your NPK as Current Password and
+          set a new password before opening connected applications.
+        </div>
+      )}
+
       {/* Identity Overview Card */}
       <section className="nal-card nal-fade-up flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
@@ -184,7 +222,14 @@ export default function ProfilePage() {
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {user.email} · {user.department}
+              {[
+                user.is_synthetic_email ? null : user.email,
+                user.department,
+                user.position ?? null,
+                user.company ?? null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
         </div>
@@ -444,5 +489,21 @@ export default function ProfilePage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+          <p className="text-sm text-[var(--text-muted)]">
+            Loading Account &amp; Security...
+          </p>
+        </main>
+      }
+    >
+      <ProfileContent />
+    </Suspense>
   );
 }

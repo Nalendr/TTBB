@@ -113,6 +113,13 @@ export class SsoService {
       )}&reason=${encodeURIComponent(decision.reason)}`;
     }
 
+    if (user.must_change_password) {
+      const returnUrl = `${this.issuer()}/api/sso/authorize?${params.originalQuery}`;
+      return `${this.frontendUrl()}/profile?forcePasswordChange=1&next=${encodeURIComponent(
+        returnUrl,
+      )}`;
+    }
+
     const code = randomToken(24);
     const iamHandle = await this.authService.getSessionHandle(params.sid);
     const payload: AuthCodePayload = {
@@ -203,8 +210,14 @@ export class SsoService {
       email: user.email,
       npk: user.npk,
       plant: user.plant_code ?? null,
+      company: user.company ?? null,
       name: user.name,
       department: user.department,
+      division: user.division ?? null,
+      section: user.section ?? null,
+      sub_section: user.sub_section ?? null,
+      position: user.position ?? null,
+      hr_units: user.hr_units ?? [],
       roles: user.roles,
       module: stored.clientId,
       access_level: stored.accessLevel,

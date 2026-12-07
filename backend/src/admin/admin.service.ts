@@ -6,6 +6,11 @@ import {
 } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service';
 import { hashPassword } from '../auth/crypto.util';
+import {
+  ensureDepartment,
+  HR_UNITS_JSON_SUBQUERY,
+  USER_ORG_JOINS_SQL,
+} from '../db/org-schema';
 import { AccessLevel, PolicyService } from '../iam/policy.service';
 import { InfraService } from '../infra.service';
 
@@ -30,17 +35,25 @@ export class AdminService {
 
   async listUsers() {
     const res = await this.infra.pg.query(
-      `SELECT u.id, u.email, u.npk, u.plant_code, u.name, u.department, u.is_active, u.created_at,
+      `SELECT u.id, u.email, u.npk, u.plant_code, u.name,
+              COALESCE(d.name, 'General') AS department,
+              c.code AS company, u.position, dv.name AS division,
+              s.name AS section, ss.name AS sub_section,
+              ${HR_UNITS_JSON_SUBQUERY},
+              u.must_change_password, u.is_synthetic_email,
+              u.is_active, u.created_at,
               COALESCE(
-                json_agg(json_build_object('id', r.id, 'name', r.name))
-                FILTER (WHERE r.id IS NOT NULL),
-                '[]'
+                (
+                  SELECT json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name ASC)
+                  FROM user_roles ur
+                  JOIN roles r ON r.id = ur.role_id
+                  WHERE ur.user_id = u.id
+                ),
+                '[]'::json
               ) AS roles
        FROM users u
-       LEFT JOIN user_roles ur ON ur.user_id = u.id
-       LEFT JOIN roles r ON r.id = ur.role_id
-       GROUP BY u.id
-       ORDER BY u.department ASC, u.name ASC`,
+       ${USER_ORG_JOINS_SQL}
+       ORDER BY COALESCE(d.name, 'General') ASC, u.name ASC`,
     );
     return res.rows;
   }
@@ -67,10 +80,11 @@ export class AdminService {
     const client = await this.infra.pg.connect();
     try {
       await client.query('BEGIN');
+      const departmentId = await ensureDepartment(client, department);
       const created = await client.query<{ id: string }>(
-        `INSERT INTO users (email, npk, plant_code, name, department, password_hash)
+        `INSERT INTO users (email, npk, plant_code, name, department_id, password_hash)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [email, npk, plantCode, dto.name.trim(), department, hashPassword(dto.password)],
+        [email, npk, plantCode, dto.name.trim(), departmentId, hashPassword(dto.password)],
       );
       const userId = created.rows[0].id;
       for (const roleId of dto.roleIds ?? []) {
@@ -496,7 +510,11 @@ export class AdminService {
       name: string;
       department: string;
     }>(
-      'SELECT id, email, name, department FROM users WHERE id = ANY($1)',
+      `SELECT u.id, u.email, u.name,
+              COALESCE(d.name, 'General') AS department
+       FROM users u
+       LEFT JOIN departments d ON d.id = u.department_id
+       WHERE u.id = ANY($1)`,
       [userIds],
     );
     const userMap = new Map(usersRes.rows.map((u) => [u.id, u]));
@@ -522,12 +540,13 @@ export class AdminService {
   async listAccessRequests() {
     const res = await this.infra.pg.query(
       `SELECT ar.id, ar.user_id, u.email AS user_email, u.name AS user_name,
-              u.department AS user_department,
+              COALESCE(d.name, 'General') AS user_department,
               ar.module_id, m.slug AS module_slug, m.name AS module_name,
               ar.requested_level, ar.reason, ar.status, ar.review_note,
               ar.expires_at, ar.created_at, ar.reviewed_at
        FROM access_requests ar
        JOIN users u ON u.id = ar.user_id
+       LEFT JOIN departments d ON d.id = u.department_id
        JOIN modules m ON m.id = ar.module_id
        ORDER BY (CASE WHEN ar.status = 'PENDING' THEN 0 ELSE 1 END), ar.created_at DESC`,
     );

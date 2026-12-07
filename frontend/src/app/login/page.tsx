@@ -45,15 +45,23 @@ function LoginForm() {
     setError("");
     setLoading(true);
     try {
-      await apiFetch("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      if (
-        nextUrl &&
-        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
-      ) {
-        window.location.href = nextUrl;
+      const res = await apiFetch<{ user?: { must_change_password?: boolean } }>(
+        "/api/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        },
+      );
+      const hasSafeNext =
+        Boolean(nextUrl) &&
+        (nextUrl!.startsWith("/") || nextUrl!.startsWith("http://localhost"));
+      if (res?.user?.must_change_password) {
+        const nextQuery = hasSafeNext
+          ? `&next=${encodeURIComponent(nextUrl!)}`
+          : "";
+        router.push(`/profile?forcePasswordChange=1${nextQuery}`);
+      } else if (hasSafeNext) {
+        window.location.href = nextUrl!;
       } else {
         router.push("/");
       }

@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { hashPassword } from '../auth/crypto.util';
+import { ensureDepartment } from './org-schema';
 
 const QIRA_USERS = [
   {
@@ -135,6 +136,7 @@ export async function seedQiraDirectory(pg: Pool): Promise<void> {
     }
 
     for (const u of QIRA_USERS) {
+      const deptId = await ensureDepartment(client, u.department);
       const existingUser = await client.query<{ id: string }>(
         `SELECT id FROM users
          WHERE LOWER(email) = LOWER($1) OR UPPER(npk) = UPPER($2)
@@ -156,14 +158,14 @@ export async function seedQiraDirectory(pg: Pool): Promise<void> {
                    ELSE NULL
                  END
                ),
-               department = CASE WHEN department = 'General' THEN $3 ELSE department END,
+               department_id = COALESCE(department_id, $3),
                plant_code = COALESCE(plant_code, $4)
            WHERE id = $1`,
-          [userId, u.npk, u.department, u.plantCode],
+          [userId, u.npk, deptId, u.plantCode],
         );
       } else {
         const inserted = await client.query<{ id: string }>(
-          `INSERT INTO users (email, npk, name, department, plant_code, password_hash)
+          `INSERT INTO users (email, npk, name, department_id, plant_code, password_hash)
            VALUES ($1, $2, $3, $4, $5, $6)
            ON CONFLICT (email) DO NOTHING
            RETURNING id`,
@@ -171,7 +173,7 @@ export async function seedQiraDirectory(pg: Pool): Promise<void> {
             u.email,
             u.npk,
             u.name,
-            u.department,
+            deptId,
             u.plantCode,
             hashPassword('User123!'),
           ],
