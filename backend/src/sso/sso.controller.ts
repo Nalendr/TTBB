@@ -70,7 +70,23 @@ export class SsoController {
   sessionActive(
     @Query('sub') sub: string | undefined,
     @Query('handle') handle: string | undefined,
+    @Query('client_id') clientId: string | undefined,
   ) {
-    return this.ssoService.isSessionActive(sub, handle);
+    return this.ssoService.isSessionActive(sub, handle, clientId || 'qira');
+  }
+
+  @Get('user-policy')
+  userPolicy(
+    @Query('user_id') userId: string | undefined,
+    @Query('npk') npk: string | undefined,
+    @Query('email') email: string | undefined,
+    @Query('client_id') clientId: string | undefined,
+  ) {
+    return this.ssoService.evaluateUserPolicy({
+      userId,
+      npk,
+      email,
+      clientId: clientId || 'qira',
+    });
   }
 }

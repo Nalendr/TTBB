@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessLevel } from "@/lib/api";
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from "./icons";
 
@@ -150,11 +150,19 @@ export function DepartmentUsersPanel({
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const autoExpandedRef = useRef(false);
 
   const departments = useMemo(
     () => Array.from(new Set(users.map((u) => u.department))).sort(),
     [users],
   );
+
+  useEffect(() => {
+    if (!autoExpandedRef.current && departments.length > 0) {
+      autoExpandedRef.current = true;
+      setExpanded(new Set([departments[0]]));
+    }
+  }, [departments]);
 
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -206,23 +214,23 @@ export function DepartmentUsersPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="nal-fade-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search user or department..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+              className="nal-input w-full py-2 pl-9 pr-3 text-sm"
             />
           </div>
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+            className="nal-input px-3 py-2 text-sm"
           >
             <option value="all">All Departments ({users.length})</option>
             {departments.map((d) => (
@@ -238,7 +246,7 @@ export function DepartmentUsersPanel({
             <button
               type="button"
               onClick={toggleAll}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="nal-btn-secondary px-3 py-2 text-xs"
             >
               {allExpanded ? "Collapse All" : "Expand All"}
             </button>
@@ -246,7 +254,7 @@ export function DepartmentUsersPanel({
           <button
             type="button"
             onClick={onOpenCreateUser}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="nal-btn-primary px-4 py-2 text-sm"
           >
             Create User
           </button>
@@ -260,39 +268,36 @@ export function DepartmentUsersPanel({
           const suspendedCount = members.length - activeCount;
 
           return (
-            <div
-              key={dept}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-white"
-            >
+            <div key={dept} className="nal-card overflow-hidden">
               <button
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => toggleDepartment(dept)}
-                className="flex w-full items-center justify-between gap-4 bg-white px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+                className="flex w-full items-center justify-between gap-4 bg-[var(--bg-surface)] px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-hover)]"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-transform duration-150">
                     {isOpen ? (
                       <ChevronDownIcon className="h-3.5 w-3.5" />
                     ) : (
                       <ChevronRightIcon className="h-3.5 w-3.5" />
                     )}
                   </span>
-                  <span className="text-sm font-semibold text-slate-900">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
                     {dept}
                   </span>
-                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
+                  <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                     {members.length}{" "}
                     {members.length === 1 ? "member" : "members"}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="font-medium text-emerald-700">
+                  <span className="font-medium text-[var(--status-ok-text)]">
                     {activeCount} active
                   </span>
                   {suspendedCount > 0 && (
-                    <span className="font-medium text-red-700">
+                    <span className="font-medium text-[var(--status-err-text)]">
                       · {suspendedCount} suspended
                     </span>
                   )}
@@ -300,9 +305,9 @@ export function DepartmentUsersPanel({
               </button>
 
               {isOpen && (
-                <div className="overflow-x-auto border-t border-slate-200">
+                <div className="nal-fade-up overflow-x-auto border-t border-[var(--border-subtle)]">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-2.5">Identity</th>
                         <th className="px-4 py-2.5">Assigned Roles</th>
@@ -312,7 +317,7 @@ export function DepartmentUsersPanel({
                         <th className="px-4 py-2.5 text-right">Security</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
                       {members.map((u) => {
                         const effectiveApps = computeEffectiveApps(
                           u,
@@ -321,116 +326,140 @@ export function DepartmentUsersPanel({
                           rulesByUser.get(u.id) ?? [],
                         );
                         return (
-                        <tr key={u.id} className="hover:bg-slate-50/70">
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-                                {initials(u.name)}
-                              </span>
-                              <div>
-                                <div className="flex items-center gap-1.5 font-medium text-slate-900">
-                                  <span>{u.name}</span>
-                                  {u.npk && (
-                                    <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.2 font-mono text-[10px] font-medium text-slate-600">
-                                      {u.npk}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-xs text-slate-500">
-                                  {u.email}
+                          <tr
+                            key={u.id}
+                            className="transition-colors hover:bg-[var(--bg-surface-hover)]"
+                          >
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <span className="nal-brand-badge flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white">
+                                  {initials(u.name)}
+                                </span>
+                                <div>
+                                  <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                                    <span>{u.name}</span>
+                                    {u.npk && (
+                                      <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.2 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+                                        {u.npk}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-[var(--text-muted)]">
+                                    {u.email}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap gap-1.5">
-                              {roles.map((r) => {
-                                const active = u.roles.some(
-                                  (ur) => ur.id === r.id,
-                                );
-                                return (
-                                  <button
-                                    key={r.id}
-                                    type="button"
-                                    onClick={() => onToggleRole(u, r.id)}
-                                    className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                                      active
-                                        ? "border-blue-600 bg-blue-50 text-blue-700"
-                                        : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                                    }`}
-                                  >
-                                    {r.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <select
-                              aria-label={`Plant for ${u.email}`}
-                              value={u.plant_code ?? ""}
-                              onChange={(e) =>
-                                onChangePlant(u, e.target.value || null)
-                              }
-                              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
-                            >
-                              {PLANT_OPTIONS.map((p) => (
-                                <option key={p || "auto"} value={p}>
-                                  {p || "Auto"}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap gap-1.5">
-                              {effectiveApps.length > 0 ? (
-                                effectiveApps.map((app) => (
-                                  <span
-                                    key={app.id}
-                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                                      app.source === "CUSTOM_ALLOW"
-                                        ? "border-blue-200 bg-blue-50 text-blue-700"
-                                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                    }`}
-                                    title={
-                                      app.source === "CUSTOM_ALLOW"
-                                        ? "Granted via Custom Rule"
-                                        : "Granted via Role (RBAC)"
-                                    }
-                                  >
-                                    {app.name} · {app.level}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {roles.map((r) => {
+                                  const active = u.roles.some(
+                                    (ur) => ur.id === r.id,
+                                  );
+                                  return (
+                                    <button
+                                      key={r.id}
+                                      type="button"
+                                      onClick={() => onToggleRole(u, r.id)}
+                                      className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                                        active
+                                          ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand-soft-text)]"
+                                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                                      }`}
+                                    >
+                                      {r.name}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <select
+                                aria-label={`Plant for ${u.email}`}
+                                value={u.plant_code ?? ""}
+                                onChange={(e) =>
+                                  onChangePlant(u, e.target.value || null)
+                                }
+                                className="nal-input px-2 py-1 text-xs font-medium"
+                              >
+                                {PLANT_OPTIONS.map((p) => (
+                                  <option key={p || "auto"} value={p}>
+                                    {p || "Auto"}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {effectiveApps.length > 0 ? (
+                                  effectiveApps.map((app) => (
+                                    <span
+                                      key={app.id}
+                                      style={
+                                        app.source === "CUSTOM_ALLOW"
+                                          ? {
+                                              backgroundColor: "var(--brand-soft)",
+                                              borderColor:
+                                                "var(--brand-soft-border)",
+                                              color: "var(--brand-soft-text)",
+                                            }
+                                          : {
+                                              backgroundColor:
+                                                "var(--status-ok-bg)",
+                                              borderColor:
+                                                "var(--status-ok-border)",
+                                              color: "var(--status-ok-text)",
+                                            }
+                                      }
+                                      className="rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                                      title={
+                                        app.source === "CUSTOM_ALLOW"
+                                          ? "Granted via Custom Rule"
+                                          : "Granted via Role (RBAC)"
+                                      }
+                                    >
+                                      {app.name} · {app.level}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-xs text-[var(--text-muted)]">
+                                    {u.is_active ? "None" : "Suspended"}
                                   </span>
-                                ))
-                              ) : (
-                                <span className="text-xs text-slate-400">
-                                  {u.is_active ? "None" : "Suspended"}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <button
-                              type="button"
-                              onClick={() => onToggleStatus(u)}
-                              className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                                u.is_active
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                  : "border-red-200 bg-red-50 text-red-700"
-                              }`}
-                            >
-                              {u.is_active ? "Active" : "Suspended"}
-                            </button>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => onResetPassword(u)}
-                              className="whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            >
-                              Reset Password
-                            </button>
-                          </td>
-                        </tr>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={() => onToggleStatus(u)}
+                                style={
+                                  u.is_active
+                                    ? {
+                                        backgroundColor: "var(--status-ok-bg)",
+                                        borderColor: "var(--status-ok-border)",
+                                        color: "var(--status-ok-text)",
+                                      }
+                                    : {
+                                        backgroundColor: "var(--status-err-bg)",
+                                        borderColor: "var(--status-err-border)",
+                                        color: "var(--status-err-text)",
+                                      }
+                                }
+                                className="rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
+                              >
+                                {u.is_active ? "Active" : "Suspended"}
+                              </button>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => onResetPassword(u)}
+                                className="nal-btn-secondary whitespace-nowrap px-2.5 py-1 text-xs"
+                              >
+                                Reset Password
+                              </button>
+                            </td>
+                          </tr>
                         );
                       })}
                     </tbody>
@@ -442,7 +471,7 @@ export function DepartmentUsersPanel({
         })}
 
         {grouped.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="nal-card border-dashed p-8 text-center text-sm text-[var(--text-muted)]">
             No users match the current filter.
           </div>
         )}

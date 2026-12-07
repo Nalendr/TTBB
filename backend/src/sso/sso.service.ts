@@ -252,7 +252,8 @@ export class SsoService {
   async isSessionActive(
     sub: string | undefined,
     handle: string | undefined,
-  ): Promise<{ active: boolean }> {
+    clientId = 'qira',
+  ): Promise<{ active: boolean; accessLevel?: string }> {
     if (!sub || !/^[0-9a-f-]{36}$/i.test(sub)) {
       return { active: false };
     }
@@ -260,6 +261,63 @@ export class SsoService {
       sub,
       handle?.trim() || undefined,
     );
-    return { active };
+    if (!active) return { active: false };
+
+    const { decision } = await this.policy.evaluateAccess(sub, clientId);
+    if (!decision.allowed) return { active: false };
+
+    return { active: true, accessLevel: decision.accessLevel ?? 'read' };
+  }
+
+  async evaluateUserPolicy(params: {
+    userId?: string;
+    npk?: string;
+    email?: string;
+    clientId?: string;
+  }): Promise<{
+    found: boolean;
+    userId?: string;
+    allowed?: boolean;
+    accessLevel?: string | null;
+    source?: string;
+    reason?: string;
+  }> {
+    const clientId = (params.clientId ?? 'qira').trim() || 'qira';
+    const userId = params.userId?.trim() ?? '';
+    const email = params.email?.trim() ?? '';
+    const npk = params.npk?.trim() ?? '';
+
+    let matchedId: string | undefined;
+    if (/^[0-9a-f-]{36}$/i.test(userId)) {
+      const res = await this.infra.pg.query<{ id: string }>(
+        'SELECT id FROM users WHERE id = $1 LIMIT 1',
+        [userId],
+      );
+      matchedId = res.rows[0]?.id;
+    } else if (email || npk) {
+      const res = await this.infra.pg.query<{ id: string }>(
+        `SELECT id FROM users
+         WHERE ($1 <> '' AND LOWER(email) = LOWER($1))
+            OR ($2 <> '' AND UPPER(npk) = UPPER($2))
+         ORDER BY ($1 <> '' AND LOWER(email) = LOWER($1)) DESC
+         LIMIT 1`,
+        [email, npk],
+      );
+      matchedId = res.rows[0]?.id;
+    }
+
+    if (!matchedId) {
+      return { found: false };
+    }
+
+    const { decision } = await this.policy.evaluateAccess(matchedId, clientId);
+    return {
+      found: true,
+      userId: matchedId,
+      allowed: decision.allowed,
+      accessLevel: decision.accessLevel,
+      source: decision.source,
+      reason: decision.reason,
+    };
   }
 }

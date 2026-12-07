@@ -29,20 +29,20 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 transition-colors hover:border-[var(--brand-soft-border)]">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
           {label}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200/70"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
         >
           {copied ? (
             <>
-              <CheckIcon className="h-3 w-3 text-emerald-600" />
-              <span className="text-emerald-700">Copied</span>
+              <CheckIcon className="h-3 w-3 text-[var(--status-ok-text)]" />
+              <span className="text-[var(--status-ok-text)]">Copied</span>
             </>
           ) : (
             <>
@@ -52,7 +52,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
           )}
         </button>
       </div>
-      <div className="mt-1 break-all font-mono text-xs text-slate-900">
+      <div className="mt-1 break-all font-mono text-xs text-[var(--text-primary)]">
         {value}
       </div>
     </div>
@@ -74,21 +74,24 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="fixed inset-0 bg-slate-900/30" onClick={onClose} />
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div
+        className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+      <aside className="nal-drawer-right relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-overlay)]">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               OIDC Integration — {module.name}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               Authorization Code + PKCE (S256) · RS256
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+            className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
             aria-label="Close drawer"
           >
             <CloseIcon className="h-4 w-4" />
@@ -100,8 +103,8 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
             <CopyRow key={label} label={label} value={value} />
           ))}
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
               Allowed Redirect URIs
             </div>
             <ul className="mt-1.5 space-y-1">
@@ -109,13 +112,15 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
                 module.redirect_uris.map((uri) => (
                   <li
                     key={uri}
-                    className="break-all font-mono text-xs text-slate-900"
+                    className="break-all font-mono text-xs text-[var(--text-primary)]"
                   >
                     {uri}
                   </li>
                 ))
               ) : (
-                <li className="text-xs text-slate-400">None configured</li>
+                <li className="text-xs text-[var(--text-muted)]">
+                  None configured
+                </li>
               )}
             </ul>
           </div>
