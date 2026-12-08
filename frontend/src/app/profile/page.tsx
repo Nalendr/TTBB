@@ -11,8 +11,18 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { PaginationBar } from "@/components/PaginationBar";
 import { CheckIcon } from "@/components/icons";
-import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
+import {
+  AccessLevel,
+  apiFetch,
+  AuthUser,
+  clearCachedMe,
+  getCachedMe,
+  MeResponse,
+  setCachedMe,
+} from "@/lib/api";
+import { usePagination } from "@/lib/pagination";
 
 interface MySession {
   handle: string;
@@ -70,10 +80,14 @@ function ProfileContent() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
   const forceParam = searchParams.get("forcePasswordChange") === "1";
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(
+    () => getCachedMe()?.user ?? null,
+  );
   const [sessions, setSessions] = useState<MySession[]>([]);
   const [requests, setRequests] = useState<MyAccessRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCachedMe());
+  const sessionPager = usePagination(sessions);
+  const requestPager = usePagination(requests);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -89,10 +103,12 @@ function ProfileContent() {
         apiFetch<MySession[]>("/api/auth/sessions"),
         apiFetch<MyAccessRequest[]>("/api/auth/access-requests"),
       ]);
+      setCachedMe(meRes);
       setUser(meRes.user);
       setSessions(sessRes);
       setRequests(reqRes);
     } catch {
+      clearCachedMe();
       router.replace("/login");
     } finally {
       setLoading(false);
@@ -104,6 +120,7 @@ function ProfileContent() {
   }, [loadAll]);
 
   async function handleLogout() {
+    clearCachedMe();
     Object.keys(sessionStorage)
       .filter((k) => k.startsWith("module_session:") || k.startsWith("pkce:"))
       .forEach((k) => sessionStorage.removeItem(k));
@@ -354,7 +371,7 @@ function ProfileContent() {
             </h2>
           </div>
           <ul className="divide-y divide-[var(--border-subtle)]">
-            {sessions.map((s) => (
+            {sessionPager.pagedItems.map((s) => (
               <li
                 key={s.handle}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -396,6 +413,14 @@ function ProfileContent() {
               </li>
             ))}
           </ul>
+          <PaginationBar
+            page={sessionPager.page}
+            totalPages={sessionPager.totalPages}
+            pageSize={sessionPager.pageSize}
+            total={sessionPager.total}
+            onPageChange={sessionPager.setPage}
+            onPageSizeChange={sessionPager.setPageSize}
+          />
         </section>
 
         {/* My Access Requests */}
@@ -420,7 +445,7 @@ function ProfileContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {requests.map((r) => (
+                {requestPager.pagedItems.map((r) => (
                   <tr
                     key={r.id}
                     className="transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -488,6 +513,14 @@ function ProfileContent() {
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            page={requestPager.page}
+            totalPages={requestPager.totalPages}
+            pageSize={requestPager.pageSize}
+            total={requestPager.total}
+            onPageChange={requestPager.setPage}
+            onPageSizeChange={requestPager.setPageSize}
+          />
         </section>
       </div>
     </AppShell>

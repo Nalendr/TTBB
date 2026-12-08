@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessLevel } from "@/lib/api";
+import { usePagination } from "@/lib/pagination";
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from "./icons";
+import { PaginationBar } from "./PaginationBar";
 
 export interface DirectoryUser {
   id: string;
@@ -124,6 +126,206 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+function DepartmentTable({
+  members,
+  roles,
+  modules,
+  roleMap,
+  rulesByUser,
+  onToggleRole,
+  onChangePlant,
+  onToggleStatus,
+  onResetPassword,
+}: {
+  members: DirectoryUser[];
+  roles: DirectoryRole[];
+  modules: DirectoryModule[];
+  roleMap: Map<string, DirectoryRole>;
+  rulesByUser: Map<string, DirectoryRule[]>;
+  onToggleRole: (user: DirectoryUser, roleId: string) => void;
+  onChangePlant: (user: DirectoryUser, plantCode: string | null) => void;
+  onToggleStatus: (user: DirectoryUser) => void;
+  onResetPassword: (user: DirectoryUser) => void;
+}) {
+  const {
+    pagedItems,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    total,
+    totalPages,
+  } = usePagination(members);
+
+  return (
+    <div className="nal-fade-up border-t border-[var(--border-subtle)]">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            <tr>
+              <th className="px-4 py-2.5">Identity</th>
+              <th className="px-4 py-2.5">Assigned Roles</th>
+              <th className="px-4 py-2.5">Plant</th>
+              <th className="px-4 py-2.5">Effective Apps</th>
+              <th className="px-4 py-2.5">Status</th>
+              <th className="px-4 py-2.5 text-right">Security</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-subtle)]">
+            {pagedItems.map((u) => {
+              const effectiveApps = computeEffectiveApps(
+                u,
+                roleMap,
+                modules,
+                rulesByUser.get(u.id) ?? [],
+              );
+              return (
+                <tr
+                  key={u.id}
+                  className="transition-colors hover:bg-[var(--bg-surface-hover)]"
+                >
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="nal-brand-badge flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white">
+                        {initials(u.name)}
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                          <span>{u.name}</span>
+                          {u.npk && (
+                            <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.2 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+                              {u.npk}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)]">
+                          {u.email}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {roles.map((r) => {
+                        const active = u.roles.some((ur) => ur.id === r.id);
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => onToggleRole(u, r.id)}
+                            className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                              active
+                                ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand-soft-text)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {r.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <select
+                      aria-label={`Plant for ${u.email}`}
+                      value={u.plant_code ?? ""}
+                      onChange={(e) =>
+                        onChangePlant(u, e.target.value || null)
+                      }
+                      className="nal-input px-2 py-1 text-xs font-medium"
+                    >
+                      {PLANT_OPTIONS.map((p) => (
+                        <option key={p || "auto"} value={p}>
+                          {p || "Auto"}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {effectiveApps.length > 0 ? (
+                        effectiveApps.map((app) => (
+                          <span
+                            key={app.id}
+                            style={
+                              app.source === "CUSTOM_ALLOW"
+                                ? {
+                                    backgroundColor: "var(--brand-soft)",
+                                    borderColor: "var(--brand-soft-border)",
+                                    color: "var(--brand-soft-text)",
+                                  }
+                                : {
+                                    backgroundColor: "var(--status-ok-bg)",
+                                    borderColor: "var(--status-ok-border)",
+                                    color: "var(--status-ok-text)",
+                                  }
+                            }
+                            className="rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                            title={
+                              app.source === "CUSTOM_ALLOW"
+                                ? "Granted via Custom Rule"
+                                : "Granted via Role (RBAC)"
+                            }
+                          >
+                            {app.name} · {app.level}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {u.is_active ? "None" : "Suspended"}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onToggleStatus(u)}
+                      style={
+                        u.is_active
+                          ? {
+                              backgroundColor: "var(--status-ok-bg)",
+                              borderColor: "var(--status-ok-border)",
+                              color: "var(--status-ok-text)",
+                            }
+                          : {
+                              backgroundColor: "var(--status-err-bg)",
+                              borderColor: "var(--status-err-border)",
+                              color: "var(--status-err-text)",
+                            }
+                      }
+                      className="rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
+                    >
+                      {u.is_active ? "Active" : "Suspended"}
+                    </button>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onResetPassword(u)}
+                      className="nal-btn-secondary whitespace-nowrap px-2.5 py-1 text-xs"
+                    >
+                      Reset Password
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
+    </div>
+  );
 }
 
 export function DepartmentUsersPanel({
@@ -305,166 +507,17 @@ export function DepartmentUsersPanel({
               </button>
 
               {isOpen && (
-                <div className="nal-fade-up overflow-x-auto border-t border-[var(--border-subtle)]">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                      <tr>
-                        <th className="px-4 py-2.5">Identity</th>
-                        <th className="px-4 py-2.5">Assigned Roles</th>
-                        <th className="px-4 py-2.5">Plant</th>
-                        <th className="px-4 py-2.5">Effective Apps</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Security</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border-subtle)]">
-                      {members.map((u) => {
-                        const effectiveApps = computeEffectiveApps(
-                          u,
-                          roleMap,
-                          modules,
-                          rulesByUser.get(u.id) ?? [],
-                        );
-                        return (
-                          <tr
-                            key={u.id}
-                            className="transition-colors hover:bg-[var(--bg-surface-hover)]"
-                          >
-                            <td className="whitespace-nowrap px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <span className="nal-brand-badge flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white">
-                                  {initials(u.name)}
-                                </span>
-                                <div>
-                                  <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                                    <span>{u.name}</span>
-                                    {u.npk && (
-                                      <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.2 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
-                                        {u.npk}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-xs text-[var(--text-muted)]">
-                                    {u.email}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-wrap gap-1.5">
-                                {roles.map((r) => {
-                                  const active = u.roles.some(
-                                    (ur) => ur.id === r.id,
-                                  );
-                                  return (
-                                    <button
-                                      key={r.id}
-                                      type="button"
-                                      onClick={() => onToggleRole(u, r.id)}
-                                      className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
-                                        active
-                                          ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand-soft-text)]"
-                                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                                      }`}
-                                    >
-                                      {r.name}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <select
-                                aria-label={`Plant for ${u.email}`}
-                                value={u.plant_code ?? ""}
-                                onChange={(e) =>
-                                  onChangePlant(u, e.target.value || null)
-                                }
-                                className="nal-input px-2 py-1 text-xs font-medium"
-                              >
-                                {PLANT_OPTIONS.map((p) => (
-                                  <option key={p || "auto"} value={p}>
-                                    {p || "Auto"}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-wrap gap-1.5">
-                                {effectiveApps.length > 0 ? (
-                                  effectiveApps.map((app) => (
-                                    <span
-                                      key={app.id}
-                                      style={
-                                        app.source === "CUSTOM_ALLOW"
-                                          ? {
-                                              backgroundColor: "var(--brand-soft)",
-                                              borderColor:
-                                                "var(--brand-soft-border)",
-                                              color: "var(--brand-soft-text)",
-                                            }
-                                          : {
-                                              backgroundColor:
-                                                "var(--status-ok-bg)",
-                                              borderColor:
-                                                "var(--status-ok-border)",
-                                              color: "var(--status-ok-text)",
-                                            }
-                                      }
-                                      className="rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                                      title={
-                                        app.source === "CUSTOM_ALLOW"
-                                          ? "Granted via Custom Rule"
-                                          : "Granted via Role (RBAC)"
-                                      }
-                                    >
-                                      {app.name} · {app.level}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="text-xs text-[var(--text-muted)]">
-                                    {u.is_active ? "None" : "Suspended"}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <button
-                                type="button"
-                                onClick={() => onToggleStatus(u)}
-                                style={
-                                  u.is_active
-                                    ? {
-                                        backgroundColor: "var(--status-ok-bg)",
-                                        borderColor: "var(--status-ok-border)",
-                                        color: "var(--status-ok-text)",
-                                      }
-                                    : {
-                                        backgroundColor: "var(--status-err-bg)",
-                                        borderColor: "var(--status-err-border)",
-                                        color: "var(--status-err-text)",
-                                      }
-                                }
-                                className="rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
-                              >
-                                {u.is_active ? "Active" : "Suspended"}
-                              </button>
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => onResetPassword(u)}
-                                className="nal-btn-secondary whitespace-nowrap px-2.5 py-1 text-xs"
-                              >
-                                Reset Password
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <DepartmentTable
+                  members={members}
+                  roles={roles}
+                  modules={modules}
+                  roleMap={roleMap}
+                  rulesByUser={rulesByUser}
+                  onToggleRole={onToggleRole}
+                  onChangePlant={onChangePlant}
+                  onToggleStatus={onToggleStatus}
+                  onResetPassword={onResetPassword}
+                />
               )}
             </div>
           );

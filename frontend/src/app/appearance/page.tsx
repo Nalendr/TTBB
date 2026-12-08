@@ -4,7 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { CheckIcon, PaletteIcon } from "@/components/icons";
-import { apiFetch, MeResponse } from "@/lib/api";
+import {
+  apiFetch,
+  clearCachedMe,
+  getCachedMe,
+  MeResponse,
+  setCachedMe,
+} from "@/lib/api";
 import {
   applyColorMode,
   applyCustomPalette,
@@ -79,8 +85,10 @@ const PALETTE_FIELDS: Array<{
 
 export default function AppearancePage() {
   const router = useRouter();
-  const [user, setUser] = useState<MeResponse["user"] | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<MeResponse["user"] | null>(
+    () => getCachedMe()?.user ?? null,
+  );
+  const [loading, setLoading] = useState(() => !getCachedMe());
   const [style, setStyle] = useState<StylePreset>("notion");
   const [mode, setMode] = useState<ColorMode>("light");
   const [palette, setPalette] = useState<PaletteColors>(
@@ -94,8 +102,10 @@ export default function AppearancePage() {
   const loadUser = useCallback(async () => {
     try {
       const res = await apiFetch<MeResponse>("/api/auth/me");
+      setCachedMe(res);
       setUser(res.user);
     } catch {
+      clearCachedMe();
       router.replace("/login");
     } finally {
       setLoading(false);
@@ -131,6 +141,7 @@ export default function AppearancePage() {
   }
 
   async function handleLogout() {
+    clearCachedMe();
     Object.keys(sessionStorage)
       .filter((k) => k.startsWith("module_session:") || k.startsWith("pkce:"))
       .forEach((k) => sessionStorage.removeItem(k));

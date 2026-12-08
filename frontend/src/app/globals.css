@@ -374,6 +374,29 @@ pre,
   display: none !important;
 }
 
+/* Desktop Sidebar Collapse (zero-flicker via html[data-sidebar="collapsed"]) */
+.nal-desktop-aside {
+  width: 16rem;
+}
+
+html[data-sidebar="collapsed"] .nal-desktop-aside {
+  width: 68px;
+}
+
+html[data-sidebar="collapsed"] .nal-sb-expanded {
+  display: none !important;
+}
+
+html:not([data-sidebar="collapsed"]) .nal-sb-collapsed {
+  display: none !important;
+}
+
+html[data-sidebar="collapsed"] .nal-desktop-aside .nal-sb-center {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    5. SEMANTIC SHARED COMPONENTS (NOTION DEFAULT / WORKOS / PZN)
    ═══════════════════════════════════════════════════════════════════════════ */

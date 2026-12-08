@@ -8,7 +8,7 @@ import {
   LockIcon,
   ShieldKeyIcon,
 } from "@/components/icons";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, clearCachedMe } from "@/lib/api";
 
 const CAPABILITIES = [
   {
@@ -65,6 +65,7 @@ function LoginForm() {
           body: JSON.stringify({ email, password }),
         },
       );
+      clearCachedMe();
       const hasSafeNext =
         Boolean(nextUrl) &&
         (nextUrl!.startsWith("/") ||

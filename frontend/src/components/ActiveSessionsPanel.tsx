@@ -1,5 +1,8 @@
 "use client";
 
+import { usePagination } from "@/lib/pagination";
+import { PaginationBar } from "./PaginationBar";
+
 export interface AdminSessionRow {
   handle: string;
   userId: string;
@@ -18,6 +21,16 @@ export function ActiveSessionsPanel({
   sessions: AdminSessionRow[];
   onRevoke: (handle: string) => Promise<void>;
 }) {
+  const {
+    pagedItems,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    total,
+    totalPages,
+  } = usePagination(sessions);
+
   return (
     <div className="nal-card nal-fade-up overflow-hidden">
       <div className="overflow-x-auto">
@@ -33,7 +46,7 @@ export function ActiveSessionsPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-subtle)]">
-            {sessions.map((s) => (
+            {pagedItems.map((s) => (
               <tr
                 key={s.handle}
                 className="transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -82,6 +95,14 @@ export function ActiveSessionsPanel({
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
     </div>
   );
 }

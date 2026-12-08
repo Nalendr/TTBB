@@ -65,6 +65,20 @@ export interface MeResponse {
   modules: UserModule[];
 }
 
+let memoryMe: MeResponse | null = null;
+
+export function getCachedMe(): MeResponse | null {
+  return memoryMe;
+}
+
+export function setCachedMe(data: MeResponse): void {
+  memoryMe = data;
+}
+
+export function clearCachedMe(): void {
+  memoryMe = null;
+}
+
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { AccessLevel } from "@/lib/api";
+import { usePagination } from "@/lib/pagination";
+import { PaginationBar } from "./PaginationBar";
 
 export interface AdminAccessRequest {
   id: string;
@@ -42,6 +44,15 @@ export function AccessRequestsPanel({
   const [level, setLevel] = useState<AccessLevel>("read");
   const [expiresAt, setExpiresAt] = useState("");
   const [note, setNote] = useState("");
+  const {
+    pagedItems,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    total,
+    totalPages,
+  } = usePagination(requests);
 
   function startApprove(req: AdminAccessRequest) {
     setReviewing(req);
@@ -77,7 +88,7 @@ export function AccessRequestsPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {requests.map((r) => (
+              {pagedItems.map((r) => (
                 <tr
                   key={r.id}
                   className="transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -176,6 +187,14 @@ export function AccessRequestsPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {reviewing && (

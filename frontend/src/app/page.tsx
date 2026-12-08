@@ -17,7 +17,15 @@ import {
   LockIcon,
   SearchIcon,
 } from "@/components/icons";
-import { AccessLevel, apiFetch, MeResponse, UserModule } from "@/lib/api";
+import {
+  AccessLevel,
+  apiFetch,
+  clearCachedMe,
+  getCachedMe,
+  MeResponse,
+  setCachedMe,
+  UserModule,
+} from "@/lib/api";
 import { startSsoLogin } from "@/lib/pkce";
 
 type FilterMode = "all" | "authorized" | "restricted";
@@ -74,11 +82,11 @@ const SOURCE_META: Record<string, { label: string; style: CSSProperties }> = {
 export default function PortalPage() {
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [data, setData] = useState<MeResponse | null>(null);
+  const [data, setData] = useState<MeResponse | null>(() => getCachedMe());
   const [pendingModIds, setPendingModIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCachedMe());
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
 
@@ -93,6 +101,7 @@ export default function PortalPage() {
         apiFetch<MeResponse>("/api/auth/me"),
         apiFetch<MyRequestSummary[]>("/api/auth/access-requests"),
       ]);
+      setCachedMe(meRes);
       setData(meRes);
       setPendingModIds(
         new Set(
@@ -102,6 +111,7 @@ export default function PortalPage() {
         ),
       );
     } catch {
+      clearCachedMe();
       router.replace("/login");
     } finally {
       setLoading(false);
@@ -125,6 +135,7 @@ export default function PortalPage() {
   }, []);
 
   async function handleLogout() {
+    clearCachedMe();
     Object.keys(sessionStorage)
       .filter((k) => k.startsWith("module_session:") || k.startsWith("pkce:"))
       .forEach((k) => sessionStorage.removeItem(k));
@@ -346,94 +357,79 @@ export default function PortalPage() {
       activeNav="apps"
       onLogout={handleLogout}
     >
-      {/* Notion / WorkOS Default Welcome + Compact 4-Column KPI Row */}
-      <div className="not-pzn space-y-5">
-        <section className="nal-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                style={{
-                  backgroundColor: "var(--status-ok-bg)",
-                  borderColor: "var(--status-ok-border)",
-                  color: "var(--status-ok-text)",
-                }}
-                className="nal-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold"
-              >
-                <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-current" />
-                Active SSO Session
-              </span>
-              {data.user.npk && (
-                <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
-                  NPK {data.user.npk}
-                </span>
-              )}
-            </div>
-
-            <h2 className="nal-heading mt-2.5 text-xl text-[var(--text-primary)] sm:text-2xl">
+      {/* Compact Workspace Summary Header (Notion / WorkOS default) */}
+      <section className="not-pzn nal-card flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="nal-heading text-lg text-[var(--text-primary)] sm:text-xl">
               Welcome back, {data.user.name}
             </h2>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <span>{data.user.department}</span>
-              <span>·</span>
-              {data.user.roles.length > 0 ? (
-                data.user.roles.map((r) => (
-                  <span
-                    key={r}
-                    className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-soft-text)]"
-                  >
-                    {r}
-                  </span>
-                ))
-              ) : (
-                <span>No roles assigned</span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {pendingModIds.size > 0 && (
-              <button
-                type="button"
-                onClick={() => setFilter("restricted")}
-                style={{
-                  backgroundColor: "var(--status-warn-bg)",
-                  borderColor: "var(--status-warn-border)",
-                  color: "var(--status-warn-text)",
-                }}
-                className="nal-badge px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85"
-              >
-                {pendingModIds.size} Pending Request
-                {pendingModIds.size > 1 ? "s" : ""}
-              </button>
+            {data.user.npk && (
+              <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                NPK {data.user.npk}
+              </span>
             )}
-            <span className="text-xs text-[var(--text-muted)]">
-              Press{" "}
-              <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
-                /
-              </kbd>{" "}
-              to search
+            <span
+              style={{
+                backgroundColor: "var(--status-ok-bg)",
+                borderColor: "var(--status-ok-border)",
+                color: "var(--status-ok-text)",
+              }}
+              className="nal-badge inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold"
+            >
+              <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-current" />
+              SSO Active
             </span>
           </div>
-        </section>
 
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {stats.map((s, idx) => (
-            <div
-              key={s.label}
-              style={{ "--stagger-i": idx } as CSSProperties}
-              className="nal-card nal-stagger p-4"
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <span>{data.user.department}</span>
+            <span>·</span>
+            {data.user.roles.length > 0 ? (
+              data.user.roles.map((r) => (
+                <span
+                  key={r}
+                  className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-soft-text)]"
+                >
+                  {r}
+                </span>
+              ))
+            ) : (
+              <span>No roles assigned</span>
+            )}
+            <span>·</span>
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+              {authorizedCount} authorized · {restrictedCount} restricted
+              {overrideCount > 0 ? ` · ${overrideCount} overrides` : ""}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          {pendingModIds.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilter("restricted")}
+              style={{
+                backgroundColor: "var(--status-warn-bg)",
+                borderColor: "var(--status-warn-border)",
+                color: "var(--status-warn-text)",
+              }}
+              className="nal-badge px-3 py-1 text-xs font-semibold transition-opacity hover:opacity-85"
             >
-              <div className="text-xs font-medium text-[var(--text-muted)]">
-                {s.label}
-              </div>
-              <div className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text-primary)]">
-                {s.value}
-              </div>
-            </div>
-          ))}
-        </section>
-      </div>
+              {pendingModIds.size} Pending Request
+              {pendingModIds.size > 1 ? "s" : ""}
+            </button>
+          )}
+          <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+            Press{" "}
+            <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+              /
+            </kbd>{" "}
+            to search
+          </span>
+        </div>
+      </section>
 
       {/* PZN Neo-Brutalist Hero Welcome + Stacked Stats */}
       <section className="only-pzn grid border-[3px] border-[var(--border-ink)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] lg:grid-cols-12">

@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { AccessLevel } from "@/lib/api";
+import { usePagination } from "@/lib/pagination";
 import { CloseIcon, SearchIcon } from "./icons";
+import { PaginationBar } from "./PaginationBar";
 
 export interface AuditEntry {
   id: string;
@@ -220,6 +222,16 @@ export function AuditLogPanel({
     });
   }
 
+  const {
+    pagedItems,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    total,
+    totalPages,
+  } = usePagination(enriched);
+
   return (
     <div className="nal-fade-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -271,9 +283,9 @@ export function AuditLogPanel({
       </div>
 
       <div className="nal-card overflow-hidden">
-        <div className="max-h-[540px] overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
               <tr>
                 <th className="px-4 py-3">Timestamp</th>
                 <th className="px-4 py-3">Event</th>
@@ -283,7 +295,7 @@ export function AuditLogPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {enriched.map(({ entry: l, summary }) => {
+              {pagedItems.map(({ entry: l, summary }) => {
                 const denied =
                   l.event.includes("DENIED") ||
                   l.event.includes("FAILED") ||
@@ -358,6 +370,14 @@ export function AuditLogPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
     </div>
   );
