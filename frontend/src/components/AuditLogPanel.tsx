@@ -244,7 +244,7 @@ export function AuditLogPanel({
           )}
         </div>
 
-        <div className="inline-flex flex-wrap border-2 border-[var(--border-ink)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-hard-sm)]">
+        <div className="nal-segment inline-flex flex-wrap">
           {(
             [
               { key: "all", label: "All" },
@@ -258,10 +258,10 @@ export function AuditLogPanel({
               key={item.key}
               type="button"
               onClick={() => setCategory(item.key)}
-              className={`px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wide transition-all duration-150 ${
+              className={`nal-segment-btn px-3 py-1 text-xs ${
                 category === item.key
-                  ? "bg-[var(--brand-primary)] text-white"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}
@@ -324,7 +324,7 @@ export function AuditLogPanel({
                     <td className="px-4 py-3 text-xs text-[var(--text-primary)]">
                       <div>{summary}</div>
                       {showRaw && (
-                        <pre className="nal-fade-up mt-2 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-slate-950 p-2.5 font-mono text-[11px] text-cyan-100">
+                        <pre className="nal-fade-up nal-code-block mt-2 overflow-x-auto p-2.5 font-mono text-[11px]">
                           {JSON.stringify(
                             { module_slug: l.module_slug, ...l.detail },
                             null,

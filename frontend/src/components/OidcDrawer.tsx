@@ -29,7 +29,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   }
 
   return (
-    <div className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] p-3">
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
           {label}
@@ -78,8 +78,8 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
         className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <aside className="nal-drawer-right relative z-10 flex h-full w-full max-w-md flex-col border-l-[3px] border-[var(--border-ink)] bg-[var(--bg-surface)] shadow-[var(--shadow-overlay)]">
-        <div className="flex items-center justify-between border-b-[3px] border-[var(--border-ink)] px-5 py-4">
+      <aside className="nal-drawer-right relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-overlay)]">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               OIDC Integration — {module.name}
@@ -103,7 +103,7 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
             <CopyRow key={label} label={label} value={value} />
           ))}
 
-          <div className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] p-3">
+          <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
             <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
               Allowed Redirect URIs
             </div>

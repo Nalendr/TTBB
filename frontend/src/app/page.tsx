@@ -236,96 +236,63 @@ export default function PortalPage() {
       <article
         key={mod.id}
         style={{ "--stagger-i": idx } as CSSProperties}
-        className={`nal-card nal-card-interactive nal-stagger group flex flex-col justify-between ${
-          isCustomAllow
-            ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
-            : restrictedCard
-              ? "bg-[var(--bg-surface-muted)]"
-              : "bg-[var(--bg-surface)]"
+        className={`nal-card nal-card-interactive nal-stagger group flex flex-col justify-between overflow-hidden ${
+          restrictedCard ? "bg-[var(--bg-surface-muted)]" : "bg-[var(--bg-surface)]"
         }`}
       >
-        {/* PZN-style Top Header Strip + Corner Tag */}
         <div>
-          <div className="relative flex items-center justify-between border-b-2 border-[var(--border-ink)] bg-[#0e0e0e] px-4 py-3 text-[#f1ede2]">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="nal-app-card-head">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#f1ede2] font-mono text-xs font-extrabold ${
-                  decision.allowed
-                    ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
-                    : "bg-[#22221e] text-[#d6d1c4]"
+                className={`nal-app-icon flex h-9 w-9 shrink-0 items-center justify-center font-mono text-xs font-bold ${
+                  !decision.allowed ? "opacity-75" : ""
                 }`}
               >
                 {mod.name.slice(0, 2).toUpperCase()}
               </span>
-              <span className="truncate font-mono text-[11px] font-bold uppercase tracking-wider text-[#d6d1c4]">
+              <span className="truncate font-mono text-xs font-medium opacity-80">
                 {mod.slug}
               </span>
             </div>
 
             <span
               style={badge.style}
-              className="shrink-0 border-2 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider"
+              className="nal-badge shrink-0 px-2.5 py-0.5 text-[11px] font-semibold"
             >
               {badge.label}
               {decision.accessLevel ? ` · ${decision.accessLevel}` : ""}
             </span>
           </div>
 
-          <div className="p-5 pb-4">
-            <h3
-              className={`pzn-display truncate text-lg ${
-                isCustomAllow ? "text-[#0e0e0e]" : "text-[var(--text-primary)]"
-              }`}
-            >
+          <div className="px-5 pb-4 pt-2">
+            <h3 className="nal-heading truncate text-base text-[var(--text-primary)]">
               {mod.name}
             </h3>
 
-            <p
-              className={`mt-2 line-clamp-2 text-sm leading-relaxed ${
-                isCustomAllow
-                  ? "text-[#1f1f1c]"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
               {mod.description || "Registered OIDC target application"}
             </p>
 
             <div className="mt-3.5 flex flex-wrap gap-1.5">
-              <span
-                className={`border-2 border-[var(--border-ink)] px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                  isCustomAllow
-                    ? "bg-[#f1ede2] text-[#0e0e0e]"
-                    : "bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                }`}
-              >
+              <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
                 OIDC · PKCE
               </span>
-              <span
-                className={`border-2 border-[var(--border-ink)] px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                  isCustomAllow
-                    ? "bg-[#f1ede2] text-[#0e0e0e]"
-                    : "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
-                }`}
-              >
+              <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                 {decision.reason}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="mx-5 mb-5 flex items-center justify-between gap-2 border-t-2 border-[var(--border-ink)] pt-3.5">
-          <span
-            className={`font-mono text-[11px] font-bold uppercase tracking-wider ${
-              isCustomAllow ? "text-[#0e0e0e]" : "text-[var(--text-muted)]"
-            }`}
-          >
+        <div className="mx-5 mb-5 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5">
+          <span className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
             {decision.allowed ? "SSO Ready" : "Policy Locked"}
           </span>
           {decision.allowed ? (
             <button
               type="button"
               onClick={() => launchModule(mod)}
-              className="nal-btn-primary group/btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+              className="nal-btn-primary group/btn inline-flex items-center gap-1.5 px-4 py-1.5 text-xs"
             >
               <span>Launch App</span>
               <ExternalLinkIcon className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
@@ -339,7 +306,7 @@ export default function PortalPage() {
                     borderColor: "var(--status-warn-border)",
                     color: "var(--status-warn-text)",
                   }}
-                  className="border-2 px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase"
+                  className="nal-badge px-2.5 py-1 text-[11px] font-semibold"
                 >
                   Pending Review
                 </span>
@@ -379,8 +346,97 @@ export default function PortalPage() {
       activeNav="apps"
       onLogout={handleLogout}
     >
-      {/* PZN Hero-style Workspace Overview + Stacked Stats Grid */}
-      <section className="grid border-[3px] border-[var(--border-ink)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] lg:grid-cols-12">
+      {/* Notion / WorkOS Default Welcome + Compact 4-Column KPI Row */}
+      <div className="not-pzn space-y-5">
+        <section className="nal-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                style={{
+                  backgroundColor: "var(--status-ok-bg)",
+                  borderColor: "var(--status-ok-border)",
+                  color: "var(--status-ok-text)",
+                }}
+                className="nal-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold"
+              >
+                <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-current" />
+                Active SSO Session
+              </span>
+              {data.user.npk && (
+                <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                  NPK {data.user.npk}
+                </span>
+              )}
+            </div>
+
+            <h2 className="nal-heading mt-2.5 text-xl text-[var(--text-primary)] sm:text-2xl">
+              Welcome back, {data.user.name}
+            </h2>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <span>{data.user.department}</span>
+              <span>·</span>
+              {data.user.roles.length > 0 ? (
+                data.user.roles.map((r) => (
+                  <span
+                    key={r}
+                    className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-soft-text)]"
+                  >
+                    {r}
+                  </span>
+                ))
+              ) : (
+                <span>No roles assigned</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {pendingModIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("restricted")}
+                style={{
+                  backgroundColor: "var(--status-warn-bg)",
+                  borderColor: "var(--status-warn-border)",
+                  color: "var(--status-warn-text)",
+                }}
+                className="nal-badge px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85"
+              >
+                {pendingModIds.size} Pending Request
+                {pendingModIds.size > 1 ? "s" : ""}
+              </button>
+            )}
+            <span className="text-xs text-[var(--text-muted)]">
+              Press{" "}
+              <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                /
+              </kbd>{" "}
+              to search
+            </span>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((s, idx) => (
+            <div
+              key={s.label}
+              style={{ "--stagger-i": idx } as CSSProperties}
+              className="nal-card nal-stagger p-4"
+            >
+              <div className="text-xs font-medium text-[var(--text-muted)]">
+                {s.label}
+              </div>
+              <div className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                {s.value}
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
+
+      {/* PZN Neo-Brutalist Hero Welcome + Stacked Stats */}
+      <section className="only-pzn grid border-[3px] border-[var(--border-ink)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] lg:grid-cols-12">
         <div className="flex flex-col justify-between gap-5 p-6 lg:col-span-8 lg:p-7">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -452,7 +508,6 @@ export default function PortalPage() {
           </div>
         </div>
 
-        {/* Right: PZN Stacked Metrics Column (compact grid on tablet/mobile) */}
         <div className="grid grid-cols-2 gap-[2px] border-t-[3px] border-[var(--border-ink)] bg-[var(--border-ink)] sm:grid-cols-4 lg:col-span-4 lg:grid-cols-1 lg:border-t-0 lg:border-l-[3px]">
           {stats.map((s) => (
             <div
@@ -480,7 +535,7 @@ export default function PortalPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by app name, slug, or description..."
-            className="nal-input w-full py-2.5 pl-9 pr-8 text-sm"
+            className="nal-input w-full py-2 pl-9 pr-8 text-sm"
           />
           {search && (
             <button
@@ -494,7 +549,7 @@ export default function PortalPage() {
           )}
         </div>
 
-        <div className="inline-flex border-2 border-[var(--border-ink)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-hard-sm)]">
+        <div className="nal-segment flex w-full sm:inline-flex sm:w-auto">
           {(
             [
               { key: "all", label: `All (${data.modules.length})` },
@@ -506,10 +561,10 @@ export default function PortalPage() {
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wide transition-colors ${
+              className={`nal-segment-btn flex-1 whitespace-nowrap px-2.5 py-1.5 text-center text-xs sm:flex-initial sm:px-3 sm:py-1 ${
                 filter === item.key
-                  ? "bg-[var(--brand-primary)] text-white"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}
@@ -536,15 +591,15 @@ export default function PortalPage() {
           </button>
         </div>
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           {authorizedModules.length > 0 && (
-            <section aria-labelledby="authorized-apps-heading" className="space-y-4">
-              <div className="flex flex-col justify-between gap-2 border-b-2 border-[var(--border-ink)] pb-3 sm:flex-row sm:items-end">
+            <section aria-labelledby="authorized-apps-heading" className="space-y-3.5">
+              <div className="flex flex-col justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-end">
                 <div>
-                  <div className="pzn-eyebrow">01 / Authorized Catalog</div>
+                  <div className="nal-eyebrow">01 / Authorized Catalog</div>
                   <h2
                     id="authorized-apps-heading"
-                    className="pzn-display mt-1 text-2xl sm:text-3xl text-[var(--text-primary)]"
+                    className="nal-heading mt-0.5 text-lg sm:text-xl text-[var(--text-primary)]"
                   >
                     Ready to Launch ({authorizedModules.length})
                   </h2>
@@ -553,7 +608,7 @@ export default function PortalPage() {
                   Single Sign-On enabled via OIDC PKCE
                 </p>
               </div>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {authorizedModules.map((mod, idx) =>
                   renderAppCard(mod, idx, false),
                 )}
@@ -562,13 +617,13 @@ export default function PortalPage() {
           )}
 
           {restrictedModules.length > 0 && (
-            <section aria-labelledby="restricted-apps-heading" className="space-y-4">
-              <div className="flex flex-col justify-between gap-2 border-b-2 border-[var(--border-ink)] pb-3 sm:flex-row sm:items-end">
+            <section aria-labelledby="restricted-apps-heading" className="space-y-3.5">
+              <div className="flex flex-col justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-end">
                 <div>
-                  <div className="pzn-eyebrow">02 / Restricted Modules</div>
+                  <div className="nal-eyebrow">02 / Restricted Modules</div>
                   <h2
                     id="restricted-apps-heading"
-                    className="pzn-display mt-1 text-2xl sm:text-3xl text-[var(--text-primary)]"
+                    className="nal-heading mt-0.5 text-lg sm:text-xl text-[var(--text-primary)]"
                   >
                     Access Required ({restrictedModules.length})
                   </h2>
@@ -577,7 +632,7 @@ export default function PortalPage() {
                   Submit a justification to request role or custom access
                 </p>
               </div>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {restrictedModules.map((mod, idx) =>
                   renderAppCard(mod, idx + authorizedModules.length, true),
                 )}
@@ -593,22 +648,22 @@ export default function PortalPage() {
             className="fixed inset-0 bg-[var(--bg-overlay)]"
             onClick={() => setRequestTarget(null)}
           />
-          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md border-[3px] p-6 shadow-[var(--shadow-overlay)]">
-            <div className="flex items-center justify-between border-b-2 border-[var(--border-ink)] pb-3">
-              <h2 className="pzn-display text-lg text-[var(--text-primary)]">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <h2 className="nal-heading text-base text-[var(--text-primary)]">
                 Request Access — {requestTarget.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setRequestTarget(null)}
-                className="border-2 border-[var(--border-ink)] p-1 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                className="rounded-[var(--radius-input)] p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={submitAccessRequest} className="mt-4 space-y-3">
               <div>
-                <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
                   Access Level Needed
                 </label>
                 <select
@@ -622,7 +677,7 @@ export default function PortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
                   Business Justification
                 </label>
                 <textarea
@@ -635,7 +690,7 @@ export default function PortalPage() {
                 />
               </div>
               {reqError && (
-                <p className="border-2 border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs font-bold text-[var(--status-err-text)]">
+                <p className="rounded-[var(--radius-input)] border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs font-medium text-[var(--status-err-text)]">
                   {reqError}
                 </p>
               )}
@@ -643,7 +698,7 @@ export default function PortalPage() {
                 <button
                   type="button"
                   onClick={() => setRequestTarget(null)}
-                  className="nal-btn-secondary px-3 py-2 text-xs"
+                  className="nal-btn-secondary px-3.5 py-2 text-xs"
                 >
                   Cancel
                 </button>

@@ -160,9 +160,9 @@ export function PolicySimulator({
           <ol className="relative mt-5 ml-2 space-y-3 border-l-2 border-[var(--border-subtle)] pl-5">
             <li
               style={{ "--stagger-i": 0 } as CSSProperties}
-              className="nal-stagger relative border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] p-4 shadow-[var(--shadow-hard-sm)]"
+              className="nal-stagger relative rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4"
             >
-              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 border-2 border-[var(--border-ink)] bg-[var(--brand-primary)]" />
+              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] bg-[var(--brand-primary)]" />
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
                   01 · Account &amp; Application Status
@@ -191,9 +191,9 @@ export function PolicySimulator({
 
             <li
               style={{ "--stagger-i": 1 } as CSSProperties}
-              className="nal-stagger relative border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] p-4 shadow-[var(--shadow-hard-sm)]"
+              className="nal-stagger relative rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4"
             >
-              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 border-2 border-[var(--border-ink)] bg-[var(--brand-acid)]" />
+              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] bg-[var(--brand-primary)]" />
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
                   02 · Custom User Rule Override
@@ -216,9 +216,9 @@ export function PolicySimulator({
 
             <li
               style={{ "--stagger-i": 2 } as CSSProperties}
-              className="nal-stagger relative border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] p-4 shadow-[var(--shadow-hard-sm)]"
+              className="nal-stagger relative rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4"
             >
-              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 border-2 border-[var(--border-ink)] bg-[var(--brand-primary)]" />
+              <span className="absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] bg-[var(--brand-primary)]" />
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
                   03 · RBAC Role Permissions
@@ -251,13 +251,13 @@ export function PolicySimulator({
                         backgroundColor: "var(--status-err-bg)",
                         borderColor: "var(--status-err-border)",
                       }),
-                } as CSSProperties
+                } as unknown as CSSProperties
               }
-              className="nal-stagger relative border-2 p-4 shadow-[var(--shadow-hard-sm)]"
+              className="nal-stagger relative rounded-[var(--radius-card)] border p-4"
             >
               <span
-                className={`absolute -left-[27px] top-4 h-2.5 w-2.5 border-2 border-[var(--border-ink)] ${
-                  trace.decision.allowed ? "bg-[var(--brand-acid)]" : "bg-red-500"
+                className={`absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] ${
+                  trace.decision.allowed ? "bg-emerald-500" : "bg-red-500"
                 }`}
               />
               <div className="flex items-center justify-between">

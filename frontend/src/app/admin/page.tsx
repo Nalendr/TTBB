@@ -508,7 +508,7 @@ function AdminConsoleContent() {
             borderColor: "var(--status-err-border)",
             color: "var(--status-err-text)",
           }}
-          className="nal-fade-up mb-4 border-2 px-4 py-2.5 text-sm font-bold shadow-[var(--shadow-hard-sm)]"
+          className="nal-fade-up mb-4 rounded-[var(--radius-input)] border px-4 py-2.5 text-sm font-medium"
         >
           {error}
         </div>
@@ -517,7 +517,7 @@ function AdminConsoleContent() {
       {/* Clickable Admin Overview KPI Strip */}
       <section
         aria-label="Administration summary"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
       >
         {adminKpis.map((item) => {
           const isCurrent = tab === item.key;
@@ -528,14 +528,14 @@ function AdminConsoleContent() {
               onClick={() => selectTab(item.key)}
               className={`nal-card p-3.5 text-left transition-all duration-150 ${
                 isCurrent
-                  ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
-                  : "hover:-translate-x-0.5 hover:-translate-y-0.5"
+                  ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand-soft-text)]"
+                  : "hover:-translate-y-0.5"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`font-mono text-[11px] font-bold uppercase tracking-wider ${
-                    isCurrent ? "text-[#0e0e0e]" : "text-[var(--text-muted)]"
+                  className={`font-mono text-[11px] font-semibold uppercase tracking-wider ${
+                    isCurrent ? "opacity-90" : "text-[var(--text-muted)]"
                   }`}
                 >
                   {item.label}
@@ -545,15 +545,15 @@ function AdminConsoleContent() {
                 )}
               </div>
               <div
-                className={`pzn-display mt-1.5 text-2xl tabular-nums ${
-                  isCurrent ? "text-[#0e0e0e]" : "text-[var(--text-primary)]"
+                className={`nal-heading mt-1.5 text-2xl tabular-nums ${
+                  isCurrent ? "" : "text-[var(--text-primary)]"
                 }`}
               >
                 {item.value}
               </div>
               <div
                 className={`mt-0.5 truncate font-mono text-[11px] ${
-                  isCurrent ? "text-[#22221e]" : "text-[var(--text-muted)]"
+                  isCurrent ? "opacity-80" : "text-[var(--text-muted)]"
                 }`}
               >
                 {item.sub}

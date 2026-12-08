@@ -1,30 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  applyColorMode,
+  ColorMode,
+  getStoredColorMode,
+  subscribeAppearance,
+} from "@/lib/theme";
 import { MoonIcon, SunIcon } from "./icons";
 
-type ThemeMode = "light" | "dark";
-
 export function ThemeToggle({ className = "" }: { className?: string }) {
-  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [theme, setTheme] = useState<ColorMode>("light");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const current =
-      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    setTheme(current);
+    const sync = () => setTheme(getStoredColorMode());
+    sync();
     setMounted(true);
+    return subscribeAppearance(sync);
   }, []);
 
   function toggleTheme() {
-    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    const next: ColorMode = theme === "dark" ? "light" : "dark";
     setTheme(next);
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("nal-theme", next);
-    } catch {
-      // Ignore storage access errors in locked-down browsers
-    }
+    applyColorMode(next);
   }
 
   return (
@@ -36,7 +35,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       className={`nal-btn-secondary inline-flex h-9 w-9 items-center justify-center p-0 ${className}`}
     >
       {mounted && theme === "dark" ? (
-        <SunIcon className="h-4 w-4 text-[#caff33] transition-transform duration-200 hover:rotate-45" />
+        <SunIcon className="h-4 w-4 text-[var(--brand-primary)] transition-transform duration-200 hover:rotate-45" />
       ) : (
         <MoonIcon className="h-4 w-4 transition-transform duration-200 hover:-rotate-12" />
       )}

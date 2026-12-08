@@ -189,7 +189,7 @@ function ProfileContent() {
             borderColor: "var(--status-warn-border)",
             color: "var(--status-warn-text)",
           }}
-          className="nal-fade-up border-2 px-4 py-3 text-xs font-bold shadow-[var(--shadow-hard-sm)]"
+          className="nal-fade-up rounded-[var(--radius-input)] border px-4 py-3 text-xs font-medium"
         >
           Initial password update required. Use your NPK as Current Password and
           set a new password before opening connected applications.
@@ -204,11 +204,11 @@ function ProfileContent() {
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="pzn-display text-lg text-[var(--text-primary)]">
+              <h2 className="nal-heading text-lg text-[var(--text-primary)]">
                 {user.name}
               </h2>
               {user.npk && (
-                <span className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--text-primary)]">
+                <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
                   NPK {user.npk}
                 </span>
               )}
@@ -218,7 +218,7 @@ function ProfileContent() {
                   borderColor: "var(--status-ok-border)",
                   color: "var(--status-ok-text)",
                 }}
-                className="border-2 px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
+                className="nal-badge px-2.5 py-0.5 text-[11px] font-semibold"
               >
                 {user.is_active ? "Active" : "Suspended"}
               </span>
@@ -240,7 +240,7 @@ function ProfileContent() {
           {user.roles.map((r) => (
             <span
               key={r}
-              className="border-2 border-[var(--border-ink)] bg-[var(--brand-acid)] px-2.5 py-1 font-mono text-xs font-bold uppercase text-[#0e0e0e]"
+              className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-soft-text)]"
             >
               {r}
             </span>
@@ -290,7 +290,7 @@ function ProfileContent() {
               className="nal-input w-full px-3 py-2 text-sm"
             />
 
-            <ul className="space-y-1 border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
+            <ul className="space-y-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
               <li
                 className={`flex items-center gap-2 ${
                   meetsLength
@@ -328,7 +328,7 @@ function ProfileContent() {
                         color: "var(--status-err-text)",
                       }
                 }
-                className="nal-fade-up border-2 px-3 py-2 text-xs font-bold"
+                className="nal-fade-up rounded-[var(--radius-input)] border px-3 py-2 text-xs font-medium"
               >
                 {pwMsg.text}
               </p>
@@ -374,9 +374,9 @@ function ProfileContent() {
                           borderColor: "var(--status-ok-border)",
                           color: "var(--status-ok-text)",
                         }}
-                        className="inline-flex items-center gap-1.5 border-2 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+                        className="nal-badge inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-semibold"
                       >
-                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-[#0e0e0e]" />
+                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-current" />
                         Current Session
                       </span>
                     )}
@@ -389,7 +389,7 @@ function ProfileContent() {
                 <button
                   type="button"
                   onClick={() => revokeSession(s.handle, s.isCurrent)}
-                  className="border-2 border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide text-[var(--status-err-text)] shadow-[var(--shadow-hard-sm)] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+                  className="nal-btn-danger px-3 py-1 text-xs"
                 >
                   {s.isCurrent ? "Revoke & Sign Out" : "Revoke"}
                 </button>
