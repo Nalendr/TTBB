@@ -72,15 +72,15 @@ function CallbackHandler() {
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6">
-          <h1 className="text-base font-semibold text-red-700">
+      <main className="nal-ambient-mesh flex min-h-screen items-center justify-center p-6">
+        <div className="nal-card w-full max-w-md border-[3px] p-6 shadow-[var(--shadow-overlay)]">
+          <h1 className="pzn-display text-lg text-[var(--status-err-text)]">
             SSO Token Exchange Failed
           </h1>
-          <p className="mt-2 text-sm text-slate-600">{error}</p>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">{error}</p>
           <Link
             href="/"
-            className="mt-4 inline-block rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+            className="nal-btn-primary mt-4 inline-block px-4 py-2 text-xs"
           >
             Back to Portal
           </Link>
@@ -90,10 +90,10 @@ function CallbackHandler() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50">
-      <p className="text-sm text-slate-600">
+    <main className="nal-ambient-mesh flex min-h-screen items-center justify-center">
+      <div className="nal-card px-6 py-4 font-mono text-xs font-bold uppercase tracking-widest text-[var(--text-primary)]">
         Verifying PKCE authorization code...
-      </p>
+      </div>
     </main>
   );
 }
@@ -102,7 +102,7 @@ export default function DemoCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        <div className="pzn-raster flex min-h-screen items-center justify-center font-mono text-xs font-bold uppercase tracking-widest text-[var(--text-muted)]">
           Loading...
         </div>
       }

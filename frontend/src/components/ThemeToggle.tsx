@@ -33,10 +33,10 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggleTheme}
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      className={`nal-btn-secondary inline-flex h-8 w-8 items-center justify-center p-0 ${className}`}
+      className={`nal-btn-secondary inline-flex h-9 w-9 items-center justify-center p-0 ${className}`}
     >
       {mounted && theme === "dark" ? (
-        <SunIcon className="h-4 w-4 text-cyan-300 transition-transform duration-200 hover:rotate-45" />
+        <SunIcon className="h-4 w-4 text-[#caff33] transition-transform duration-200 hover:rotate-45" />
       ) : (
         <MoonIcon className="h-4 w-4 transition-transform duration-200 hover:-rotate-12" />
       )}

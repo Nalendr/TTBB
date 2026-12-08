@@ -508,7 +508,7 @@ function AdminConsoleContent() {
             borderColor: "var(--status-err-border)",
             color: "var(--status-err-text)",
           }}
-          className="nal-fade-up mb-4 rounded-xl border px-4 py-2.5 text-sm font-medium"
+          className="nal-fade-up mb-4 border-2 px-4 py-2.5 text-sm font-bold shadow-[var(--shadow-hard-sm)]"
         >
           {error}
         </div>
@@ -528,22 +528,34 @@ function AdminConsoleContent() {
               onClick={() => selectTab(item.key)}
               className={`nal-card p-3.5 text-left transition-all duration-150 ${
                 isCurrent
-                  ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)]"
-                  : "hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                  ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
+                  : "hover:-translate-x-0.5 hover:-translate-y-0.5"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                <span
+                  className={`font-mono text-[11px] font-bold uppercase tracking-wider ${
+                    isCurrent ? "text-[#0e0e0e]" : "text-[var(--text-muted)]"
+                  }`}
+                >
                   {item.label}
                 </span>
                 {item.highlightWarn && (
                   <span className="h-2 w-2 rounded-full bg-amber-500" />
                 )}
               </div>
-              <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+              <div
+                className={`pzn-display mt-1.5 text-2xl tabular-nums ${
+                  isCurrent ? "text-[#0e0e0e]" : "text-[var(--text-primary)]"
+                }`}
+              >
                 {item.value}
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+              <div
+                className={`mt-0.5 truncate font-mono text-[11px] ${
+                  isCurrent ? "text-[#22221e]" : "text-[var(--text-muted)]"
+                }`}
+              >
                 {item.sub}
               </div>
             </button>

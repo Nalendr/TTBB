@@ -1,6 +1,27 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
+export function getApiUrl(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const configured = new URL(API_URL);
+      const isLoopbackConfigured =
+        configured.hostname === "localhost" ||
+        configured.hostname === "127.0.0.1";
+      const isLoopbackBrowser =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      if (isLoopbackConfigured && isLoopbackBrowser) {
+        configured.hostname = window.location.hostname;
+        return configured.origin;
+      }
+    } catch {
+      // fall back to configured API_URL
+    }
+  }
+  return API_URL;
+}
+
 export type AccessLevel = "read" | "write" | "admin";
 
 export interface AccessDecision {
@@ -48,7 +69,7 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${getApiUrl()}${path}`, {
     ...init,
     credentials: "include",
     headers: {

@@ -150,7 +150,7 @@ export function AccessRequestsPanel({
                               reviewNote: "Rejected by administrator",
                             })
                           }
-                          className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-xs font-medium text-[var(--status-err-text)] transition-opacity hover:opacity-85"
+                          className="border-2 border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wide text-[var(--status-err-text)] shadow-[var(--shadow-hard-sm)] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
                         >
                           Reject
                         </button>

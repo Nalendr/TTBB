@@ -244,7 +244,7 @@ export function AuditLogPanel({
           )}
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        <div className="inline-flex flex-wrap border-2 border-[var(--border-ink)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-hard-sm)]">
           {(
             [
               { key: "all", label: "All" },
@@ -258,10 +258,10 @@ export function AuditLogPanel({
               key={item.key}
               type="button"
               onClick={() => setCategory(item.key)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wide transition-all duration-150 ${
                 category === item.key
-                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}

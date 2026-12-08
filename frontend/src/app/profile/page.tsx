@@ -132,7 +132,9 @@ function ProfileContent() {
       setPwMsg({ type: "ok", text: "Password updated successfully." });
       if (
         nextUrl &&
-        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
+        (nextUrl.startsWith("/") ||
+          nextUrl.startsWith("http://localhost") ||
+          nextUrl.startsWith("http://127.0.0.1"))
       ) {
         window.location.href = nextUrl;
       } else if (forceParam) {
@@ -187,7 +189,7 @@ function ProfileContent() {
             borderColor: "var(--status-warn-border)",
             color: "var(--status-warn-text)",
           }}
-          className="nal-fade-up rounded-xl border px-4 py-3 text-xs font-medium"
+          className="nal-fade-up border-2 px-4 py-3 text-xs font-bold shadow-[var(--shadow-hard-sm)]"
         >
           Initial password update required. Use your NPK as Current Password and
           set a new password before opening connected applications.
@@ -197,16 +199,16 @@ function ProfileContent() {
       {/* Identity Overview Card */}
       <section className="nal-card nal-fade-up flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
-          <span className="nal-brand-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-semibold text-white">
+          <span className="nal-brand-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white">
             {initials(user.name)}
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              <h2 className="pzn-display text-lg text-[var(--text-primary)]">
                 {user.name}
               </h2>
               {user.npk && (
-                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                <span className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--text-primary)]">
                   NPK {user.npk}
                 </span>
               )}
@@ -216,7 +218,7 @@ function ProfileContent() {
                   borderColor: "var(--status-ok-border)",
                   color: "var(--status-ok-text)",
                 }}
-                className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                className="border-2 px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
               >
                 {user.is_active ? "Active" : "Suspended"}
               </span>
@@ -238,7 +240,7 @@ function ProfileContent() {
           {user.roles.map((r) => (
             <span
               key={r}
-              className="rounded-md border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-medium text-[var(--brand-soft-text)]"
+              className="border-2 border-[var(--border-ink)] bg-[var(--brand-acid)] px-2.5 py-1 font-mono text-xs font-bold uppercase text-[#0e0e0e]"
             >
               {r}
             </span>
@@ -288,7 +290,7 @@ function ProfileContent() {
               className="nal-input w-full px-3 py-2 text-sm"
             />
 
-            <ul className="space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
+            <ul className="space-y-1 border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
               <li
                 className={`flex items-center gap-2 ${
                   meetsLength
@@ -326,7 +328,7 @@ function ProfileContent() {
                         color: "var(--status-err-text)",
                       }
                 }
-                className="nal-fade-up rounded-lg border px-3 py-2 text-xs font-medium"
+                className="nal-fade-up border-2 px-3 py-2 text-xs font-bold"
               >
                 {pwMsg.text}
               </p>
@@ -372,9 +374,9 @@ function ProfileContent() {
                           borderColor: "var(--status-ok-border)",
                           color: "var(--status-ok-text)",
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                        className="inline-flex items-center gap-1.5 border-2 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
                       >
-                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-[#0e0e0e]" />
                         Current Session
                       </span>
                     )}
@@ -387,7 +389,7 @@ function ProfileContent() {
                 <button
                   type="button"
                   onClick={() => revokeSession(s.handle, s.isCurrent)}
-                  className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-xs font-medium text-[var(--status-err-text)] transition-opacity hover:opacity-85"
+                  className="border-2 border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide text-[var(--status-err-text)] shadow-[var(--shadow-hard-sm)] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
                 >
                   {s.isCurrent ? "Revoke & Sign Out" : "Revoke"}
                 </button>

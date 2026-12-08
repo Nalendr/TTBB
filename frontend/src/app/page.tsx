@@ -211,22 +211,18 @@ export default function PortalPage() {
     {
       label: "Authorized Apps",
       value: authorizedCount,
-      accent: "from-blue-500 to-cyan-400",
     },
     {
       label: "Restricted Apps",
       value: restrictedCount,
-      accent: "from-slate-400 to-slate-500",
     },
     {
       label: "Assigned Roles",
       value: data.user.roles.length,
-      accent: "from-indigo-500 to-blue-500",
     },
     {
       label: "Policy Overrides",
       value: overrideCount,
-      accent: "from-cyan-500 to-teal-400",
     },
   ];
 
@@ -234,63 +230,102 @@ export default function PortalPage() {
     const { decision } = mod;
     const badge = SOURCE_META[decision.source] ?? SOURCE_META.NO_PERMISSION;
     const isPending = pendingModIds.has(mod.id);
+    const isCustomAllow = decision.source === "CUSTOM_ALLOW";
 
     return (
       <article
         key={mod.id}
         style={{ "--stagger-i": idx } as CSSProperties}
-        className={`nal-card nal-card-interactive nal-stagger group flex flex-col justify-between p-5 ${
-          restrictedCard ? "bg-[var(--bg-surface-muted)]" : ""
+        className={`nal-card nal-card-interactive nal-stagger group flex flex-col justify-between ${
+          isCustomAllow
+            ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
+            : restrictedCard
+              ? "bg-[var(--bg-surface-muted)]"
+              : "bg-[var(--bg-surface)]"
         }`}
       >
+        {/* PZN-style Top Header Strip + Corner Tag */}
         <div>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="relative flex items-center justify-between border-b-2 border-[var(--border-ink)] bg-[#0e0e0e] px-4 py-3 text-[#f1ede2]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold transition-transform duration-200 group-hover:scale-105 ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#f1ede2] font-mono text-xs font-extrabold ${
                   decision.allowed
-                    ? "nal-brand-badge text-white"
-                    : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                    ? "bg-[var(--brand-acid)] text-[#0e0e0e]"
+                    : "bg-[#22221e] text-[#d6d1c4]"
                 }`}
               >
                 {mod.name.slice(0, 2).toUpperCase()}
               </span>
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                  {mod.name}
-                </h3>
-                <p className="truncate font-mono text-xs text-[var(--text-muted)]">
-                  {mod.slug}
-                </p>
-              </div>
+              <span className="truncate font-mono text-[11px] font-bold uppercase tracking-wider text-[#d6d1c4]">
+                {mod.slug}
+              </span>
             </div>
+
             <span
               style={badge.style}
-              className="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+              className="shrink-0 border-2 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider"
             >
               {badge.label}
               {decision.accessLevel ? ` · ${decision.accessLevel}` : ""}
             </span>
           </div>
 
-          <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-            {mod.description || "Registered OIDC target application"}
-          </p>
+          <div className="p-5 pb-4">
+            <h3
+              className={`pzn-display truncate text-lg ${
+                isCustomAllow ? "text-[#0e0e0e]" : "text-[var(--text-primary)]"
+              }`}
+            >
+              {mod.name}
+            </h3>
 
-          <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-2.5 py-1.5 text-xs text-[var(--text-muted)]">
-            {decision.reason}
+            <p
+              className={`mt-2 line-clamp-2 text-sm leading-relaxed ${
+                isCustomAllow
+                  ? "text-[#1f1f1c]"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              {mod.description || "Registered OIDC target application"}
+            </p>
+
+            <div className="mt-3.5 flex flex-wrap gap-1.5">
+              <span
+                className={`border-2 border-[var(--border-ink)] px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                  isCustomAllow
+                    ? "bg-[#f1ede2] text-[#0e0e0e]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                }`}
+              >
+                OIDC · PKCE
+              </span>
+              <span
+                className={`border-2 border-[var(--border-ink)] px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                  isCustomAllow
+                    ? "bg-[#f1ede2] text-[#0e0e0e]"
+                    : "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {decision.reason}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">
-            OIDC · PKCE
+        <div className="mx-5 mb-5 flex items-center justify-between gap-2 border-t-2 border-[var(--border-ink)] pt-3.5">
+          <span
+            className={`font-mono text-[11px] font-bold uppercase tracking-wider ${
+              isCustomAllow ? "text-[#0e0e0e]" : "text-[var(--text-muted)]"
+            }`}
+          >
+            {decision.allowed ? "SSO Ready" : "Policy Locked"}
           </span>
           {decision.allowed ? (
             <button
               type="button"
               onClick={() => launchModule(mod)}
-              className="nal-btn-primary group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+              className="nal-btn-primary group/btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
             >
               <span>Launch App</span>
               <ExternalLinkIcon className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
@@ -304,7 +339,7 @@ export default function PortalPage() {
                     borderColor: "var(--status-warn-border)",
                     color: "var(--status-warn-text)",
                   }}
-                  className="rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                  className="border-2 px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase"
                 >
                   Pending Review
                 </span>
@@ -315,7 +350,7 @@ export default function PortalPage() {
                     setReqError("");
                     setRequestTarget(mod);
                   }}
-                  className="rounded-lg border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--brand-soft-text)] transition-colors hover:brightness-110"
+                  className="nal-btn-acid px-3 py-1.5 text-xs"
                 >
                   Request Access
                 </button>
@@ -344,78 +379,95 @@ export default function PortalPage() {
       activeNav="apps"
       onLogout={handleLogout}
     >
-      {/* Workspace Context Welcome Banner */}
-      <section className="nal-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-              Welcome back, {data.user.name}
-            </h2>
-            {data.user.npk && (
-              <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
-                NPK {data.user.npk}
+      {/* PZN Hero-style Workspace Overview + Stacked Stats Grid */}
+      <section className="grid border-[3px] border-[var(--border-ink)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-5 p-6 lg:col-span-8 lg:p-7">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 border-2 border-[var(--border-ink)] bg-[var(--brand-acid)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0e0e0e]">
+                <span className="h-2 w-2 rounded-full bg-[#0e0e0e]" />
+                Active SSO Session
               </span>
-            )}
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <span>{data.user.department}</span>
-            <span>·</span>
-            {data.user.roles.length > 0 ? (
-              data.user.roles.map((r) => (
-                <span
-                  key={r}
-                  className="rounded-md border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 font-medium text-[var(--brand-soft-text)]"
-                >
-                  {r}
+              {data.user.npk && (
+                <span className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-primary)]">
+                  NPK {data.user.npk}
                 </span>
-              ))
-            ) : (
-              <span>No roles assigned</span>
-            )}
+              )}
+            </div>
+
+            <h2 className="pzn-display mt-4 text-3xl sm:text-4xl text-[var(--text-primary)]">
+              Welcome back,{" "}
+              <span className="text-[var(--brand-primary)]">
+                {data.user.name}
+              </span>
+            </h2>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono font-bold uppercase text-[var(--text-muted)]">
+                {data.user.department}
+              </span>
+              <span className="font-mono text-[var(--border-ink)]">/</span>
+              {data.user.roles.length > 0 ? (
+                data.user.roles.map((r) => (
+                  <span
+                    key={r}
+                    className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-[var(--text-primary)]"
+                  >
+                    {r}
+                  </span>
+                ))
+              ) : (
+                <span className="font-mono text-[var(--text-muted)]">
+                  No roles assigned
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--border-ink)] pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingModIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilter("restricted")}
+                  style={{
+                    backgroundColor: "var(--status-warn-bg)",
+                    borderColor: "var(--status-warn-border)",
+                    color: "var(--status-warn-text)",
+                  }}
+                  className="border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase shadow-[var(--shadow-hard-sm)] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+                >
+                  {pendingModIds.size} Pending Request
+                  {pendingModIds.size > 1 ? "s" : ""}
+                </button>
+              )}
+            </div>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              Press{" "}
+              <kbd className="border-2 border-[var(--border-ink)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--text-primary)]">
+                /
+              </kbd>{" "}
+              to search
+            </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {pendingModIds.size > 0 && (
-            <button
-              type="button"
-              onClick={() => setFilter("restricted")}
-              style={{
-                backgroundColor: "var(--status-warn-bg)",
-                borderColor: "var(--status-warn-border)",
-                color: "var(--status-warn-text)",
-              }}
-              className="rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-85"
-            >
-              {pendingModIds.size} Pending Request
-              {pendingModIds.size > 1 ? "s" : ""}
-            </button>
-          )}
-          <span className="text-xs text-[var(--text-muted)]">
-            Press <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px]">/</kbd> to search
-          </span>
-        </div>
-      </section>
-
-      {/* Summary KPI Strip */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map((s, idx) => (
-          <div
-            key={s.label}
-            style={{ "--stagger-i": idx } as CSSProperties}
-            className="nal-card nal-stagger relative overflow-hidden p-4"
-          >
+        {/* Right: PZN Stacked Metrics Column (compact grid on tablet/mobile) */}
+        <div className="grid grid-cols-2 gap-[2px] border-t-[3px] border-[var(--border-ink)] bg-[var(--border-ink)] sm:grid-cols-4 lg:col-span-4 lg:grid-cols-1 lg:border-t-0 lg:border-l-[3px]">
+          {stats.map((s) => (
             <div
-              className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${s.accent}`}
-            />
-            <div className="text-xs font-medium text-[var(--text-muted)]">
-              {s.label}
+              key={s.label}
+              className="flex flex-col justify-between gap-1 bg-[var(--bg-canvas)] px-4 py-3.5 lg:flex-row lg:items-center lg:gap-4 lg:px-5"
+            >
+              <div className="pzn-display text-2xl tabular-nums text-[var(--text-primary)] sm:text-3xl">
+                {s.value}
+              </div>
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] lg:text-right lg:text-[11px]">
+                {s.label}
+              </div>
             </div>
-            <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-              {s.value}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
       {/* Search & Filter Controls */}
@@ -428,21 +480,21 @@ export default function PortalPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by app name, slug, or description..."
-            className="nal-input w-full py-2 pl-9 pr-8 text-sm"
+            className="nal-input w-full py-2.5 pl-9 pr-8 text-sm"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
               <CloseIcon className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        <div className="inline-flex border-2 border-[var(--border-ink)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-hard-sm)]">
           {(
             [
               { key: "all", label: `All (${data.modules.length})` },
@@ -454,10 +506,10 @@ export default function PortalPage() {
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`rounded-lg px-3 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wide transition-colors ${
                 filter === item.key
-                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
               {item.label}
@@ -469,7 +521,7 @@ export default function PortalPage() {
       {/* Grouped Application Sections */}
       {filteredModules.length === 0 ? (
         <div className="nal-card flex flex-col items-center justify-center gap-3 border-dashed p-10 text-center">
-          <p className="text-sm text-[var(--text-muted)]">
+          <p className="text-sm font-medium text-[var(--text-muted)]">
             No applications match your current search or filter.
           </p>
           <button
@@ -478,27 +530,30 @@ export default function PortalPage() {
               setSearch("");
               setFilter("all");
             }}
-            className="nal-btn-secondary px-3.5 py-1.5 text-xs"
+            className="nal-btn-secondary px-4 py-2 text-xs"
           >
             Clear filters
           </button>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {authorizedModules.length > 0 && (
-            <section aria-labelledby="authorized-apps-heading" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <section aria-labelledby="authorized-apps-heading" className="space-y-4">
+              <div className="flex flex-col justify-between gap-2 border-b-2 border-[var(--border-ink)] pb-3 sm:flex-row sm:items-end">
+                <div>
+                  <div className="pzn-eyebrow">01 / Authorized Catalog</div>
                   <h2
                     id="authorized-apps-heading"
-                    className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+                    className="pzn-display mt-1 text-2xl sm:text-3xl text-[var(--text-primary)]"
                   >
                     Ready to Launch ({authorizedModules.length})
                   </h2>
                 </div>
+                <p className="font-mono text-xs text-[var(--text-muted)]">
+                  Single Sign-On enabled via OIDC PKCE
+                </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {authorizedModules.map((mod, idx) =>
                   renderAppCard(mod, idx, false),
                 )}
@@ -507,19 +562,22 @@ export default function PortalPage() {
           )}
 
           {restrictedModules.length > 0 && (
-            <section aria-labelledby="restricted-apps-heading" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-slate-400" />
+            <section aria-labelledby="restricted-apps-heading" className="space-y-4">
+              <div className="flex flex-col justify-between gap-2 border-b-2 border-[var(--border-ink)] pb-3 sm:flex-row sm:items-end">
+                <div>
+                  <div className="pzn-eyebrow">02 / Restricted Modules</div>
                   <h2
                     id="restricted-apps-heading"
-                    className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+                    className="pzn-display mt-1 text-2xl sm:text-3xl text-[var(--text-primary)]"
                   >
-                    Restricted — Access Required ({restrictedModules.length})
+                    Access Required ({restrictedModules.length})
                   </h2>
                 </div>
+                <p className="font-mono text-xs text-[var(--text-muted)]">
+                  Submit a justification to request role or custom access
+                </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {restrictedModules.map((mod, idx) =>
                   renderAppCard(mod, idx + authorizedModules.length, true),
                 )}
@@ -532,25 +590,25 @@ export default function PortalPage() {
       {requestTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
+            className="fixed inset-0 bg-[var(--bg-overlay)]"
             onClick={() => setRequestTarget(null)}
           />
-          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md p-6 shadow-[var(--shadow-overlay)]">
-            <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+          <div className="nal-card nal-modal-pop relative z-10 w-full max-w-md border-[3px] p-6 shadow-[var(--shadow-overlay)]">
+            <div className="flex items-center justify-between border-b-2 border-[var(--border-ink)] pb-3">
+              <h2 className="pzn-display text-lg text-[var(--text-primary)]">
                 Request Access — {requestTarget.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setRequestTarget(null)}
-                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                className="border-2 border-[var(--border-ink)] p-1 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={submitAccessRequest} className="space-y-3">
+            <form onSubmit={submitAccessRequest} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   Access Level Needed
                 </label>
                 <select
@@ -564,7 +622,7 @@ export default function PortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   Business Justification
                 </label>
                 <textarea
@@ -577,7 +635,7 @@ export default function PortalPage() {
                 />
               </div>
               {reqError && (
-                <p className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs text-[var(--status-err-text)]">
+                <p className="border-2 border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-2 text-xs font-bold text-[var(--status-err-text)]">
                   {reqError}
                 </p>
               )}
