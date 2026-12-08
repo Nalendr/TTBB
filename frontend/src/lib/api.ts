@@ -65,7 +65,18 @@ export interface MeResponse {
   modules: UserModule[];
 }
 
+export interface PendingAccessSummary {
+  id: string;
+  user_name: string;
+  user_department: string;
+  module_name: string;
+  requested_level: AccessLevel;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+}
+
 let memoryMe: MeResponse | null = null;
+let memoryPendingRequests: PendingAccessSummary[] | null = null;
 
 export function getCachedMe(): MeResponse | null {
   return memoryMe;
@@ -75,8 +86,17 @@ export function setCachedMe(data: MeResponse): void {
   memoryMe = data;
 }
 
+export function getCachedPendingRequests(): PendingAccessSummary[] | null {
+  return memoryPendingRequests;
+}
+
+export function setCachedPendingRequests(list: PendingAccessSummary[]): void {
+  memoryPendingRequests = list.filter((r) => r.status === "PENDING");
+}
+
 export function clearCachedMe(): void {
   memoryMe = null;
+  memoryPendingRequests = null;
 }
 
 export async function apiFetch<T>(

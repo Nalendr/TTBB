@@ -8,6 +8,7 @@ import {
   LockIcon,
   ShieldKeyIcon,
 } from "@/components/icons";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { apiFetch, clearCachedMe } from "@/lib/api";
 
 const CAPABILITIES = [
@@ -114,6 +115,7 @@ function LoginForm() {
               <span className="nal-pulse-dot h-2 w-2 rounded-full bg-current" />
               IAM Directory Online
             </span>
+            <ThemeToggle />
           </div>
         </div>
       </header>

@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useState } from "react";
-import { AuthUser } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import {
+  apiFetch,
+  AuthUser,
+  getCachedPendingRequests,
+  PendingAccessSummary,
+  setCachedPendingRequests,
+} from "@/lib/api";
 import {
   ActivityIcon,
   AppsIcon,
   AuditIcon,
+  BellIcon,
   BrandShieldIcon,
   CloseIcon,
   GridIcon,
@@ -21,6 +29,7 @@ import {
   TraceIcon,
   UsersIcon,
 } from "./icons";
+import { ThemeToggle } from "./ThemeToggle";
 
 export type AdminTabKey =
   | "requests"
@@ -104,7 +113,14 @@ export function AppShell({
   onLogout,
   children,
 }: AppShellProps) {
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [pendingList, setPendingList] = useState<PendingAccessSummary[]>(
+    () => getCachedPendingRequests() ?? [],
+  );
+  const notifRef = useRef<HTMLDivElement>(null);
+
   const isAdmin = user.roles.includes("admin");
   const resolvedSection =
     sectionLabel ??
@@ -113,6 +129,58 @@ export function AppShell({
     activeNav === "appearance"
       ? "Workspace"
       : "Administration");
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    if (badges?.requests !== undefined) {
+      const cached = getCachedPendingRequests();
+      if (cached) setPendingList(cached);
+      return;
+    }
+    let active = true;
+    apiFetch<PendingAccessSummary[]>("/api/admin/access-requests")
+      .then((res) => {
+        if (!active) return;
+        setCachedPendingRequests(res);
+        setPendingList(res.filter((r) => r.status === "PENDING"));
+      })
+      .catch(() => {
+        // Ignore transient notification poll failure
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, badges?.requests]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    function onDocClick(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setNotifOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [notifOpen]);
+
+  const pendingCount =
+    badges?.requests !== undefined ? badges.requests : pendingList.length;
+
+  function goToRequests() {
+    setNotifOpen(false);
+    if (onSelectAdminTab) {
+      onSelectAdminTab("requests");
+    } else {
+      router.push("/admin?tab=requests");
+    }
+  }
 
   function toggleDesktopSidebar() {
     const root = document.documentElement;
@@ -139,14 +207,12 @@ export function AppShell({
     }`;
   }
 
-  function renderAdminBadge(
-    key: AdminTabKey,
-    highlightPositive: boolean | undefined,
-    isMobileDrawer: boolean,
-  ) {
-    const count = badges?.[key];
-    if (count === undefined || count <= 0) return null;
-    const badgeEl = highlightPositive ? (
+  function renderAdminBadge(key: AdminTabKey, isMobileDrawer: boolean) {
+    if (key !== "requests") return null;
+    const count = pendingCount;
+    if (count <= 0) return null;
+
+    const badgeEl = (
       <span
         style={{
           backgroundColor: "var(--status-warn-bg)",
@@ -157,10 +223,6 @@ export function AppShell({
       >
         {count}
       </span>
-    ) : (
-      <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.2 font-mono text-[10px] font-semibold tabular-nums text-[var(--text-secondary)]">
-        {count}
-      </span>
     );
 
     if (isMobileDrawer) return badgeEl;
@@ -169,9 +231,7 @@ export function AppShell({
       <>
         <span className="nal-sb-expanded">{badgeEl}</span>
         <span
-          className={`nal-sb-collapsed absolute right-1.5 top-1.5 h-2 w-2 rounded-full ${
-            highlightPositive ? "bg-amber-500" : "bg-[var(--brand-primary)]"
-          }`}
+          className="nal-sb-collapsed absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500"
           aria-hidden="true"
         />
       </>
@@ -314,11 +374,7 @@ export function AppShell({
                               <IconComp className="h-4 w-4 shrink-0" />
                               <span className={expCls}>{item.label}</span>
                             </span>
-                            {renderAdminBadge(
-                              item.key,
-                              item.highlightPositive,
-                              isMobileDrawer,
-                            )}
+                            {renderAdminBadge(item.key, isMobileDrawer)}
                           </button>
                         );
                       }
@@ -336,11 +392,7 @@ export function AppShell({
                             <IconComp className="h-4 w-4 shrink-0" />
                             <span className={expCls}>{item.label}</span>
                           </span>
-                          {renderAdminBadge(
-                            item.key,
-                            item.highlightPositive,
-                            isMobileDrawer,
-                          )}
+                          {renderAdminBadge(item.key, isMobileDrawer)}
                         </Link>
                       );
                     })}
@@ -441,6 +493,106 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {isAdmin && (
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-expanded={notifOpen}
+                  aria-label="Admin notifications"
+                  title="Access Request Notifications"
+                  className="nal-btn-secondary relative inline-flex h-9 w-9 items-center justify-center p-0"
+                >
+                  <BellIcon className="h-4 w-4" />
+                  {pendingCount > 0 && (
+                    <span
+                      style={{
+                        backgroundColor: "var(--status-warn-bg)",
+                        borderColor: "var(--status-warn-border)",
+                        color: "var(--status-warn-text)",
+                      }}
+                      className="nal-badge absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center px-1 font-mono text-[10px] font-bold tabular-nums"
+                    >
+                      {pendingCount > 99 ? "99+" : pendingCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="nal-card nal-modal-pop absolute right-0 z-50 mt-2 w-80 max-w-[90vw] p-3">
+                    <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                        Access Request Notifications
+                      </span>
+                      <span
+                        style={
+                          pendingCount > 0
+                            ? {
+                                backgroundColor: "var(--status-warn-bg)",
+                                borderColor: "var(--status-warn-border)",
+                                color: "var(--status-warn-text)",
+                              }
+                            : {
+                                backgroundColor: "var(--status-neutral-bg)",
+                                borderColor: "var(--status-neutral-border)",
+                                color: "var(--status-neutral-text)",
+                              }
+                        }
+                        className="nal-badge px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                      >
+                        {pendingCount} pending
+                      </span>
+                    </div>
+
+                    {pendingList.length > 0 ? (
+                      <ul className="mt-2 max-h-64 divide-y divide-[var(--border-subtle)] overflow-y-auto">
+                        {pendingList.slice(0, 5).map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={goToRequests}
+                              className="flex w-full items-start justify-between gap-2 rounded-[var(--radius-input)] px-2 py-2 text-left transition-colors hover:bg-[var(--bg-surface-hover)]"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                  {item.user_name}
+                                </div>
+                                <div className="truncate text-[11px] text-[var(--text-muted)]">
+                                  {item.module_name} ·{" "}
+                                  <span className="font-mono">
+                                    {item.requested_level}
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                                {item.user_department}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="py-5 text-center text-xs text-[var(--text-muted)]">
+                        No pending access requests right now.
+                      </p>
+                    )}
+
+                    <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                      <button
+                        type="button"
+                        onClick={goToRequests}
+                        className="nal-btn-primary w-full px-3 py-1.5 text-xs"
+                      >
+                        Review Access Requests -&gt;
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <ThemeToggle />
+
             <button
               type="button"
               onClick={onLogout}

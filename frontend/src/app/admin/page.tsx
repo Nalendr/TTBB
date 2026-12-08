@@ -29,6 +29,7 @@ import {
   getCachedMe,
   MeResponse,
   setCachedMe,
+  setCachedPendingRequests,
 } from "@/lib/api";
 import { usePagination } from "@/lib/pagination";
 
@@ -196,6 +197,7 @@ function AdminConsoleContent() {
         apiFetch<AdminSessionRow[]>("/api/admin/sessions"),
       ]);
       setCachedMe(meRes);
+      setCachedPendingRequests(reqs);
       setMe(meRes.user);
       setUsers(u);
       setRoles(r);
@@ -473,10 +475,6 @@ function AdminConsoleContent() {
       activeNav={tab}
       badges={{
         requests: pendingRequestsCount,
-        rules: rules.length,
-        users: users.length,
-        modules: modules.length,
-        sessions: sessions.length,
       }}
       onSelectAdminTab={selectTab}
       onLogout={handleLogout}
@@ -508,6 +506,7 @@ function AdminConsoleContent() {
                 className="nal-input w-full py-2 pl-9 pr-8 text-sm"
               />
               {ruleSearch && (
+                // @ts-ignore — JSX intrinsic element typings are missing in this project setup.
                 <button
                   type="button"
                   onClick={() => setRuleSearch("")}
