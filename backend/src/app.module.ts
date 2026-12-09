@@ -10,10 +10,18 @@ import { PolicyService } from './iam/policy.service';
 import { InfraService } from './infra.service';
 import { SsoController } from './sso/sso.controller';
 import { SsoService } from './sso/sso.service';
+import { HrSyncService } from './sync/hr-sync.service';
+import { HrWebhookController } from './sync/hr-webhook.controller';
 
 @Module({
   imports: [],
-  controllers: [AppController, AuthController, SsoController, AdminController],
+  controllers: [
+    AppController,
+    AuthController,
+    SsoController,
+    AdminController,
+    HrWebhookController,
+  ],
   providers: [
     AppService,
     InfraService,
@@ -23,6 +31,7 @@ import { SsoService } from './sso/sso.service';
     AdminGuard,
     SsoService,
     AdminService,
+    HrSyncService,
   ],
 })
 export class AppModule {}
