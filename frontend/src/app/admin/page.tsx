@@ -425,13 +425,6 @@ function AdminConsoleContent() {
     }
   }
 
-  async function toggleModuleActive(mod: OidcModuleInfo) {
-    await apiFetch(`/api/admin/modules/${mod.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ isActive: !mod.is_active }),
-    });
-    await loadAll();
-  }
 
   const filteredRules = useMemo(() => {
     const q = ruleSearch.trim().toLowerCase();
@@ -712,9 +705,7 @@ function AdminConsoleContent() {
                         {m.redirect_uris.join(", ") || "-"}
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => toggleModuleActive(m)}
+                        <span
                           style={
                             m.is_active
                               ? {
@@ -728,10 +719,10 @@ function AdminConsoleContent() {
                                   color: "var(--status-err-text)",
                                 }
                           }
-                          className="rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
+                          className="inline-block rounded-md border px-2.5 py-1 text-xs font-medium"
                         >
                           {m.is_active ? "Active" : "Disabled"}
-                        </button>
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
