@@ -19,6 +19,7 @@ import {
   AuthUser,
   clearCachedMe,
   getCachedMe,
+  isSafeRedirectUrl,
   MeResponse,
   setCachedMe,
 } from "@/lib/api";
@@ -147,12 +148,7 @@ function ProfileContent() {
         prev ? { ...prev, must_change_password: false } : prev,
       );
       setPwMsg({ type: "ok", text: "Password updated successfully." });
-      if (
-        nextUrl &&
-        (nextUrl.startsWith("/") ||
-          nextUrl.startsWith("http://localhost") ||
-          nextUrl.startsWith("http://127.0.0.1"))
-      ) {
+      if (isSafeRedirectUrl(nextUrl)) {
         window.location.href = nextUrl;
       } else if (forceParam) {
         router.push("/");

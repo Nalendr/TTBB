@@ -6,6 +6,7 @@ import {
 import type { JsonWebKey } from 'node:crypto';
 import { AuthService } from '../auth/auth.service';
 import {
+  extractJwtKid,
   randomToken,
   signRs256Jwt,
   verifyRs256Jwt,
@@ -77,8 +78,10 @@ export class SsoService {
     if (params.responseType && params.responseType !== 'code') {
       throw new BadRequestException('Only response_type=code is supported');
     }
-    if (params.codeChallenge && params.codeChallengeMethod !== 'S256') {
-      throw new BadRequestException('Only code_challenge_method=S256 is supported');
+    if (!params.codeChallenge || params.codeChallengeMethod !== 'S256') {
+      throw new BadRequestException(
+        'PKCE code_challenge with code_challenge_method=S256 is required',
+      );
     }
 
     const modRes = await this.infra.pg.query<{
@@ -179,13 +182,12 @@ export class SsoService {
       throw new UnauthorizedException('client_id or redirect_uri mismatch');
     }
 
-    if (stored.codeChallenge) {
-      if (
-        !body.code_verifier ||
-        !verifyS256Challenge(body.code_verifier, stored.codeChallenge)
-      ) {
-        throw new UnauthorizedException('Invalid PKCE code_verifier');
-      }
+    if (
+      !stored.codeChallenge ||
+      !body.code_verifier ||
+      !verifyS256Challenge(body.code_verifier, stored.codeChallenge)
+    ) {
+      throw new UnauthorizedException('Invalid PKCE code_verifier');
     }
 
     const user = await this.authService.loadUserById(stored.userId);
@@ -241,9 +243,15 @@ export class SsoService {
     }
     const token = authHeader.slice(7).trim();
 
-    const keyRes = await this.infra.pg.query<{ public_jwk: JsonWebKey }>(
-      'SELECT public_jwk FROM signing_keys ORDER BY created_at DESC LIMIT 1',
-    );
+    const kid = extractJwtKid(token);
+    const keyRes = kid
+      ? await this.infra.pg.query<{ public_jwk: JsonWebKey }>(
+          'SELECT public_jwk FROM signing_keys WHERE kid = $1 LIMIT 1',
+          [kid],
+        )
+      : await this.infra.pg.query<{ public_jwk: JsonWebKey }>(
+          'SELECT public_jwk FROM signing_keys ORDER BY created_at DESC LIMIT 1',
+        );
     const key = keyRes.rows[0];
     if (!key) {
       throw new UnauthorizedException('No verification key available');

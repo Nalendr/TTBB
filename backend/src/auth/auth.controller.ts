@@ -30,9 +30,11 @@ export class AuthController {
     }
 
     const ip =
-      (req.headers['x-forwarded-for'] as string | undefined)
-        ?.split(',')[0]
-        ?.trim() || req.ip;
+      (process.env.TRUST_PROXY === 'true'
+        ? (req.headers['x-forwarded-for'] as string | undefined)
+            ?.split(',')[0]
+            ?.trim()
+        : undefined) || req.ip;
     const userAgent = req.headers['user-agent'];
 
     const { sid, user } = await this.authService.login(
@@ -40,9 +42,13 @@ export class AuthController {
       body.password,
       { ip, userAgent },
     );
+    const secureCookie =
+      process.env.COOKIE_SECURE === 'true' ||
+      process.env.NODE_ENV === 'production';
     res.cookie(SESSION_COOKIE, sid, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: secureCookie,
       path: '/',
       maxAge: 1000 * 60 * 60 * 24,
     });

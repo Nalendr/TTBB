@@ -110,10 +110,31 @@ export class AuthService {
     );
 
     const row = res.rows[0];
+    const userRlKey = row ? `iam:rl:user:${row.id}:${ip}` : null;
+    if (userRlKey) {
+      const userAttemptsRaw = await this.infra.redis.get(userRlKey);
+      if (userAttemptsRaw && Number(userAttemptsRaw) >= LOGIN_RL_MAX_ATTEMPTS) {
+        await this.infra.recordAudit(row.id, 'LOGIN_RATE_LIMITED', null, {
+          email: normalizedEmail,
+          ip,
+        });
+        throw new HttpException(
+          'Too many failed login attempts. Try again in 15 minutes.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
     if (!row || !verifyPassword(password, row.password_hash)) {
       const count = await this.infra.redis.incr(rlKey);
       if (count === 1) {
         await this.infra.redis.expire(rlKey, LOGIN_RL_WINDOW_SEC);
+      }
+      if (userRlKey) {
+        const uCount = await this.infra.redis.incr(userRlKey);
+        if (uCount === 1) {
+          await this.infra.redis.expire(userRlKey, LOGIN_RL_WINDOW_SEC);
+        }
       }
       await this.infra.recordAudit(row?.id ?? null, 'LOGIN_FAILED', null, {
         email: normalizedEmail,
@@ -137,7 +158,7 @@ export class AuthService {
       );
     }
 
-    await this.infra.redis.del(rlKey);
+    await this.infra.redis.del(rlKey, ...(userRlKey ? [userRlKey] : []));
 
     const sid = randomToken(32);
     const handle = randomToken(12);

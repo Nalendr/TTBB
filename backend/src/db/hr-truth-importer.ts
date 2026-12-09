@@ -4,7 +4,8 @@ import { hashPassword, isBcryptHash } from '../auth/crypto.util';
 import { ensureDepartment, ORG_SPLIT_SCHEMA_SQL } from './org-schema';
 
 type SqlPrimitive = string | number | null;
-type SqlRow = Record<string, SqlPrimitive>;
+export type HrSqlRow = Record<string, SqlPrimitive>;
+type SqlRow = HrSqlRow;
 
 const TRUTH_TABLES = new Set([
   'users',
@@ -22,6 +23,8 @@ const TRUTH_TABLES = new Set([
   'employee_sections',
 ]);
 
+export const HR_TRUTH_TABLE_NAMES = Array.from(TRUTH_TABLES);
+
 const SUFFIX_NAME_RE = /\s-\s*(AIIA|AII|AIISH|AIIAIRL|HRD|OMD|PC|CAI|BE|EC|MP|PM|PQD|NSD|RND|PIA|SMD|CC|IA|SCP|CCE|QSA|TPS|ISO|PP|3P)\b/i;
 const SUFFIX_EMAIL_RE = /\.(omd|pc|cai|hrd|aiipc|be|mp|pm)@/i;
 
@@ -33,6 +36,7 @@ export interface HrImportSummary {
   npkOnlyProvisioned: number;
   mergedMultiHatAccounts: number;
   retiredDemoUsers: number;
+  deactivatedUserIds: string[];
   warnings: string[];
 }
 
@@ -402,6 +406,14 @@ export async function importHrTruthDump(
 ): Promise<HrImportSummary> {
   const sql = fs.readFileSync(dumpPath, 'utf8');
   const tables = parseHrTruthDump(sql);
+  return syncHrTruthTables(pg, tables, options);
+}
+
+export async function syncHrTruthTables(
+  pg: Pool,
+  tables: Map<string, HrSqlRow[]>,
+  options: { retireDemoUsers?: boolean } = {},
+): Promise<HrImportSummary> {
   const resolveOrg = buildOrgResolver(tables);
 
   const hrUsers = indexById(tables.get('users') ?? []);
@@ -447,6 +459,7 @@ export async function importHrTruthDump(
   let npkOnlyProvisioned = 0;
   let mergedMultiHatAccounts = 0;
   let retiredDemoUsers = 0;
+  const deactivatedUserIds: string[] = [];
 
   const client: PoolClient = await pg.connect();
   try {
@@ -716,8 +729,9 @@ export async function importHrTruthDump(
         email: string;
         password_hash: string;
         is_synthetic_email: boolean;
+        is_active: boolean;
       }>(
-        `SELECT id, email, password_hash, is_synthetic_email
+        `SELECT id, email, password_hash, is_synthetic_email, is_active
          FROM users
          WHERE UPPER(npk) = UPPER($1) OR LOWER(email) = LOWER($2)
          ORDER BY (UPPER(npk) = UPPER($1)) DESC
@@ -730,6 +744,9 @@ export async function importHrTruthDump(
       let userId: string | undefined;
 
       if (existing) {
+        if (existing.is_active && !isActive) {
+          deactivatedUserIds.push(existing.id);
+        }
         let finalEmail = existing.email;
         let finalSynthetic = existing.is_synthetic_email;
 
@@ -922,6 +939,7 @@ export async function importHrTruthDump(
     npkOnlyProvisioned,
     mergedMultiHatAccounts,
     retiredDemoUsers,
+    deactivatedUserIds,
     warnings,
   };
 }

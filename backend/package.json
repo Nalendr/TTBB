@@ -8,8 +8,8 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "migrate": "ts-node --files src/db/migrate.ts",
-    "sync:hr": "ts-node --files src/db/sync-hr-dump.ts",
+    "migrate": "ts-node --files src/database/migrate.ts",
+    "sync:hr": "ts-node --files src/modules/hr-sync/sync-hr-dump.ts",
     "test": "jest"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "bcryptjs": "^2.4.3",
     "ioredis": "^5.4.2",
     "nest": "^0.1.6",
+    "mysql2": "^3.11.5",
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

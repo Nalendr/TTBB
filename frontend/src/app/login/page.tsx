@@ -9,7 +9,7 @@ import {
   ShieldKeyIcon,
 } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { apiFetch, clearCachedMe } from "@/lib/api";
+import { apiFetch, clearCachedMe, isSafeRedirectUrl } from "@/lib/api";
 
 const CAPABILITIES = [
   {
@@ -67,11 +67,7 @@ function LoginForm() {
         },
       );
       clearCachedMe();
-      const hasSafeNext =
-        Boolean(nextUrl) &&
-        (nextUrl!.startsWith("/") ||
-          nextUrl!.startsWith("http://localhost") ||
-          nextUrl!.startsWith("http://127.0.0.1"));
+      const hasSafeNext = isSafeRedirectUrl(nextUrl);
       if (res?.user?.must_change_password) {
         const nextQuery = hasSafeNext
           ? `&next=${encodeURIComponent(nextUrl!)}`

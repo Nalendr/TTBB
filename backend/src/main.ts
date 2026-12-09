@@ -1,11 +1,24 @@
+import type { NextFunction, Request, Response } from 'express';
 import { NestFactory } from '@nestjs/core';
+import { loadDotEnv } from './config/env.loader';
+loadDotEnv();
 import { AppModule } from './app.module';
+import { NotFoundExceptionFilter } from './common/filters/not-found-exception.filter';
+import { appConfig } from './config/app.config';
 
 async function bootstrap() {
+  const cfg = appConfig();
   const app = await NestFactory.create(AppModule);
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.setGlobalPrefix('api');
+  app.useGlobalFilters(new NotFoundExceptionFilter());
 
-  const rawOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+  const rawOrigins = cfg.frontendUrl
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean);
@@ -22,6 +35,6 @@ async function bootstrap() {
     origin: Array.from(allowedOrigins),
     credentials: true,
   });
-  await app.listen(process.env.PORT ?? 3001);
+  await app.listen(cfg.port);
 }
 bootstrap();

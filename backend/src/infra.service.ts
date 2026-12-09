@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { generateRsaSigningKey, hashPassword } from './auth/crypto.util';
 import { runMigrations } from './db/migrate';
 import { ensureDepartment } from './db/org-schema';
+import { seedOmiraDirectory } from './db/omira-seed';
 import { seedQiraDirectory } from './db/qira-seed';
 
 @Injectable()
@@ -47,6 +48,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
       await this.seedDefaults();
     }
     await seedQiraDirectory(this.pg);
+    await seedOmiraDirectory(this.pg);
   }
 
   private async seedDefaults(): Promise<void> {
