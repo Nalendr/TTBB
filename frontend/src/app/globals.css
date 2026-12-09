@@ -893,6 +893,30 @@ html[data-sidebar="collapsed"] .nal-desktop-aside .nal-sb-center {
   }
 }
 
+@keyframes nalAmbientFloat {
+  0% {
+    transform: translate3d(-2%, -2%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(3%, 2%, 0) scale(1.06);
+  }
+}
+
+@keyframes nalErrorShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
 .nal-fade-up {
   animation: nalFadeUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -916,6 +940,19 @@ html[data-sidebar="collapsed"] .nal-desktop-aside .nal-sb-center {
 
 .nal-pulse-dot {
   animation: nalPulseDot 1.8s ease-in-out infinite;
+}
+
+.nal-shake {
+  animation: nalErrorShake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.nal-login-orb {
+  animation: nalAmbientFloat 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+[data-style="pzn"] .nal-login-orb {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
