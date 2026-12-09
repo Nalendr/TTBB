@@ -109,12 +109,16 @@ export function RolesRbacPanel({
                     >
                       {r.name}
                     </div>
-                    <div className="truncate text-xs text-[var(--text-muted)]">
+                    <div
+                      className={`truncate text-xs ${
+                        active ? "opacity-80" : "text-[var(--text-muted)]"
+                      }`}
+                    >
                       {r.description || "No description"}
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium ${
+                    className={`nal-badge shrink-0 px-2 py-0.5 font-mono text-xs font-semibold ${
                       active
                         ? "border-[var(--brand-soft-border)] bg-[var(--bg-surface)] text-[var(--brand-soft-text)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
@@ -134,7 +138,7 @@ export function RolesRbacPanel({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2.5">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                   Permissions for{" "}
-                  <span className="font-mono lowercase text-[var(--brand-soft-text)]">
+                  <span className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2 py-0.5 font-mono lowercase text-[var(--brand-soft-text)]">
                     {selectedRole.name}
                   </span>
                 </h3>
@@ -188,16 +192,16 @@ export function RolesRbacPanel({
 
                       <fieldset
                         aria-label={`${selectedRole.name} access level for ${m.name}`}
-                        className="inline-flex shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-0.5"
+                        className="nal-segment inline-flex shrink-0"
                       >
                         {LEVELS.map((lvl) => {
                           const checked = currentLevel === lvl;
                           return (
                             <label
                               key={lvl}
-                              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-all duration-150 ${
+                              className={`nal-segment-btn cursor-pointer px-2.5 py-1 text-xs capitalize ${
                                 checked
-                                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xs"
+                                  ? "bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]"
                                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                               }`}
                             >

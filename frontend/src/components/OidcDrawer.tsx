@@ -29,7 +29,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 transition-colors hover:border-[var(--brand-soft-border)]">
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
           {label}
@@ -103,7 +103,7 @@ export function OidcDrawer({ module, onClose }: OidcDrawerProps) {
             <CopyRow key={label} label={label} value={value} />
           ))}
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+          <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
             <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
               Allowed Redirect URIs
             </div>

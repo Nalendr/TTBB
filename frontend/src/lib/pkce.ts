@@ -1,4 +1,4 @@
-import { API_URL } from "./api";
+import { getApiUrl } from "./api";
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -30,7 +30,7 @@ export async function startSsoLogin(
     JSON.stringify({ state, verifier, redirectUri }),
   );
 
-  const url = new URL(`${API_URL}/api/sso/authorize`);
+  const url = new URL(`${getApiUrl()}/api/sso/authorize`);
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("response_type", "code");

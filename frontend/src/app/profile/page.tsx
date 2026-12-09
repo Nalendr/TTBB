@@ -11,8 +11,18 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { PaginationBar } from "@/components/PaginationBar";
 import { CheckIcon } from "@/components/icons";
-import { AccessLevel, apiFetch, AuthUser, MeResponse } from "@/lib/api";
+import {
+  AccessLevel,
+  apiFetch,
+  AuthUser,
+  clearCachedMe,
+  getCachedMe,
+  MeResponse,
+  setCachedMe,
+} from "@/lib/api";
+import { usePagination } from "@/lib/pagination";
 
 interface MySession {
   handle: string;
@@ -70,10 +80,14 @@ function ProfileContent() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
   const forceParam = searchParams.get("forcePasswordChange") === "1";
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(
+    () => getCachedMe()?.user ?? null,
+  );
   const [sessions, setSessions] = useState<MySession[]>([]);
   const [requests, setRequests] = useState<MyAccessRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCachedMe());
+  const sessionPager = usePagination(sessions);
+  const requestPager = usePagination(requests);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -89,10 +103,12 @@ function ProfileContent() {
         apiFetch<MySession[]>("/api/auth/sessions"),
         apiFetch<MyAccessRequest[]>("/api/auth/access-requests"),
       ]);
+      setCachedMe(meRes);
       setUser(meRes.user);
       setSessions(sessRes);
       setRequests(reqRes);
     } catch {
+      clearCachedMe();
       router.replace("/login");
     } finally {
       setLoading(false);
@@ -104,6 +120,7 @@ function ProfileContent() {
   }, [loadAll]);
 
   async function handleLogout() {
+    clearCachedMe();
     Object.keys(sessionStorage)
       .filter((k) => k.startsWith("module_session:") || k.startsWith("pkce:"))
       .forEach((k) => sessionStorage.removeItem(k));
@@ -132,7 +149,9 @@ function ProfileContent() {
       setPwMsg({ type: "ok", text: "Password updated successfully." });
       if (
         nextUrl &&
-        (nextUrl.startsWith("/") || nextUrl.startsWith("http://localhost"))
+        (nextUrl.startsWith("/") ||
+          nextUrl.startsWith("http://localhost") ||
+          nextUrl.startsWith("http://127.0.0.1"))
       ) {
         window.location.href = nextUrl;
       } else if (forceParam) {
@@ -187,7 +206,7 @@ function ProfileContent() {
             borderColor: "var(--status-warn-border)",
             color: "var(--status-warn-text)",
           }}
-          className="nal-fade-up rounded-xl border px-4 py-3 text-xs font-medium"
+          className="nal-fade-up rounded-[var(--radius-input)] border px-4 py-3 text-xs font-medium"
         >
           Initial password update required. Use your NPK as Current Password and
           set a new password before opening connected applications.
@@ -197,16 +216,16 @@ function ProfileContent() {
       {/* Identity Overview Card */}
       <section className="nal-card nal-fade-up flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
-          <span className="nal-brand-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-semibold text-white">
+          <span className="nal-brand-badge flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white">
             {initials(user.name)}
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              <h2 className="nal-heading text-lg text-[var(--text-primary)]">
                 {user.name}
               </h2>
               {user.npk && (
-                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                <span className="nal-badge border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
                   NPK {user.npk}
                 </span>
               )}
@@ -216,7 +235,7 @@ function ProfileContent() {
                   borderColor: "var(--status-ok-border)",
                   color: "var(--status-ok-text)",
                 }}
-                className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                className="nal-badge px-2.5 py-0.5 text-[11px] font-semibold"
               >
                 {user.is_active ? "Active" : "Suspended"}
               </span>
@@ -238,7 +257,7 @@ function ProfileContent() {
           {user.roles.map((r) => (
             <span
               key={r}
-              className="rounded-md border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-medium text-[var(--brand-soft-text)]"
+              className="nal-badge border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-soft-text)]"
             >
               {r}
             </span>
@@ -288,7 +307,7 @@ function ProfileContent() {
               className="nal-input w-full px-3 py-2 text-sm"
             />
 
-            <ul className="space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
+            <ul className="space-y-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs">
               <li
                 className={`flex items-center gap-2 ${
                   meetsLength
@@ -326,7 +345,7 @@ function ProfileContent() {
                         color: "var(--status-err-text)",
                       }
                 }
-                className="nal-fade-up rounded-lg border px-3 py-2 text-xs font-medium"
+                className="nal-fade-up rounded-[var(--radius-input)] border px-3 py-2 text-xs font-medium"
               >
                 {pwMsg.text}
               </p>
@@ -352,7 +371,7 @@ function ProfileContent() {
             </h2>
           </div>
           <ul className="divide-y divide-[var(--border-subtle)]">
-            {sessions.map((s) => (
+            {sessionPager.pagedItems.map((s) => (
               <li
                 key={s.handle}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -372,9 +391,9 @@ function ProfileContent() {
                           borderColor: "var(--status-ok-border)",
                           color: "var(--status-ok-text)",
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                        className="nal-badge inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-semibold"
                       >
-                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="nal-pulse-dot h-1.5 w-1.5 rounded-full bg-current" />
                         Current Session
                       </span>
                     )}
@@ -387,13 +406,21 @@ function ProfileContent() {
                 <button
                   type="button"
                   onClick={() => revokeSession(s.handle, s.isCurrent)}
-                  className="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-xs font-medium text-[var(--status-err-text)] transition-opacity hover:opacity-85"
+                  className="nal-btn-danger px-3 py-1 text-xs"
                 >
                   {s.isCurrent ? "Revoke & Sign Out" : "Revoke"}
                 </button>
               </li>
             ))}
           </ul>
+          <PaginationBar
+            page={sessionPager.page}
+            totalPages={sessionPager.totalPages}
+            pageSize={sessionPager.pageSize}
+            total={sessionPager.total}
+            onPageChange={sessionPager.setPage}
+            onPageSizeChange={sessionPager.setPageSize}
+          />
         </section>
 
         {/* My Access Requests */}
@@ -418,7 +445,7 @@ function ProfileContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {requests.map((r) => (
+                {requestPager.pagedItems.map((r) => (
                   <tr
                     key={r.id}
                     className="transition-colors hover:bg-[var(--bg-surface-hover)]"
@@ -486,6 +513,14 @@ function ProfileContent() {
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            page={requestPager.page}
+            totalPages={requestPager.totalPages}
+            pageSize={requestPager.pageSize}
+            total={requestPager.total}
+            onPageChange={requestPager.setPage}
+            onPageSizeChange={requestPager.setPageSize}
+          />
         </section>
       </div>
     </AppShell>
