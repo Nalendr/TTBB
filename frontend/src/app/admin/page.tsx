@@ -38,6 +38,11 @@ interface AdminUser {
   email: string;
   npk?: string | null;
   plant_code?: string | null;
+  company?: string | null;
+  position?: string | null;
+  division?: string | null;
+  section?: string | null;
+  sub_section?: string | null;
   name: string;
   department: string;
   is_active: boolean;
@@ -605,7 +610,7 @@ function AdminConsoleContent() {
                           <button
                             type="button"
                             onClick={() => handleDeleteRule(r.id)}
-                            className="text-xs font-medium text-[var(--status-err-text)] hover:underline"
+                            className="nal-btn-danger px-3 py-1 text-xs"
                           >
                             Revoke
                           </button>
