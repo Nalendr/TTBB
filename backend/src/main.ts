@@ -1,10 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
 import { NestFactory } from '@nestjs/core';
-import { loadDotEnv } from './env';
+import { loadDotEnv } from './config/env.loader';
 loadDotEnv();
 import { AppModule } from './app.module';
+import { appConfig } from './config/app.config';
 
 async function bootstrap() {
+  const cfg = appConfig();
   const app = await NestFactory.create(AppModule);
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -14,7 +16,7 @@ async function bootstrap() {
   });
   app.setGlobalPrefix('api');
 
-  const rawOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+  const rawOrigins = cfg.frontendUrl
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean);
@@ -31,6 +33,6 @@ async function bootstrap() {
     origin: Array.from(allowedOrigins),
     credentials: true,
   });
-  await app.listen(process.env.PORT ?? 3001);
+  await app.listen(cfg.port);
 }
 bootstrap();

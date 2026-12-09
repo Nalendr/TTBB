@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InfraService } from './infra.service';
+import { InfraService } from './database/infra.service';
 
 export interface HealthStatus {
   status: 'ok' | 'degraded';

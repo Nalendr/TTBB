@@ -1,37 +1,25 @@
 import { Module } from '@nestjs/common';
-import { AdminController } from './admin/admin.controller';
-import { AdminService } from './admin/admin.service';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AuthController } from './auth/auth.controller';
-import { AdminGuard, AuthGuard } from './auth/auth.guard';
-import { AuthService } from './auth/auth.service';
-import { PolicyService } from './iam/policy.service';
-import { InfraService } from './infra.service';
-import { SsoController } from './sso/sso.controller';
-import { SsoService } from './sso/sso.service';
-import { HrSyncService } from './sync/hr-sync.service';
-import { HrWebhookController } from './sync/hr-webhook.controller';
+import { DatabaseModule } from './database/database.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { HrSyncModule } from './modules/hr-sync/hr-sync.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { SsoModule } from './modules/sso/sso.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
-  imports: [],
-  controllers: [
-    AppController,
-    AuthController,
-    SsoController,
-    AdminController,
-    HrWebhookController,
+  imports: [
+    DatabaseModule,
+    AuthModule,
+    SsoModule,
+    UsersModule,
+    RolesModule,
+    PermissionsModule,
+    HrSyncModule,
   ],
-  providers: [
-    AppService,
-    InfraService,
-    PolicyService,
-    AuthService,
-    AuthGuard,
-    AdminGuard,
-    SsoService,
-    AdminService,
-    HrSyncService,
-  ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}

@@ -8,8 +8,8 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "migrate": "ts-node --files src/db/migrate.ts",
-    "sync:hr": "ts-node --files src/db/sync-hr-dump.ts",
+    "migrate": "ts-node --files src/database/migrate.ts",
+    "sync:hr": "ts-node --files src/modules/hr-sync/sync-hr-dump.ts",
     "test": "jest"
   },
   "dependencies": {
