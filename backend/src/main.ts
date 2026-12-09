@@ -1,8 +1,17 @@
+import type { NextFunction, Request, Response } from 'express';
 import { NestFactory } from '@nestjs/core';
+import { loadDotEnv } from './env';
+loadDotEnv();
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.setGlobalPrefix('api');
 
   const rawOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')

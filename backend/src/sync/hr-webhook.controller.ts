@@ -1,24 +1,23 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   Post,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { timingSafeEqual } from 'node:crypto';
+import { constantTimeEqual } from '../auth/crypto.util';
 import { HrSyncService } from './hr-sync.service';
-
-function verifySecret(provided: string | undefined, expected: string): boolean {
-  if (!provided) return false;
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 @Controller('webhooks')
 export class HrWebhookController {
   constructor(private readonly hrSync: HrSyncService) {}
+
+  @Get('hr/status')
+  getStatus() {
+    return this.hrSync.getStatus();
+  }
 
   @Post('hr')
   handleHrWebhook(
@@ -31,7 +30,7 @@ export class HrWebhookController {
         'HR_WEBHOOK_SECRET is not configured',
       );
     }
-    if (!verifySecret(secret?.trim(), expected)) {
+    if (!secret || !constantTimeEqual(secret.trim(), expected)) {
       throw new UnauthorizedException('Invalid webhook secret');
     }
 

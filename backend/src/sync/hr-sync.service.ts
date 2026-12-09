@@ -38,11 +38,24 @@ function normalizeMysqlRow(raw: Record<string, unknown>): HrSqlRow {
   return row;
 }
 
+export interface LastHrSyncStatus {
+  at: string;
+  source: 'cron' | 'webhook';
+  event: string | null;
+  npk: string | null;
+  canonicalUsersProcessed: number;
+  inserted: number;
+  updated: number;
+  deactivated: number;
+  error?: string;
+}
+
 @Injectable()
 export class HrSyncService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(HrSyncService.name);
   private timer: NodeJS.Timeout | null = null;
   private syncing = false;
+  private lastSync: LastHrSyncStatus | null = null;
 
   constructor(
     private readonly infra: InfraService,
@@ -53,6 +66,16 @@ export class HrSyncService implements OnModuleInit, OnModuleDestroy {
     return Boolean(
       process.env.HR_MYSQL_URL?.trim() || process.env.HR_MYSQL_HOST?.trim(),
     );
+  }
+
+  getStatus() {
+    return {
+      ok: true,
+      mysqlConfigured: this.isConfigured(),
+      webhookSecretConfigured: Boolean(process.env.HR_WEBHOOK_SECRET?.trim()),
+      syncing: this.syncing,
+      lastSync: this.lastSync,
+    };
   }
 
   onModuleInit(): void {
@@ -139,7 +162,33 @@ export class HrSyncService implements OnModuleInit, OnModuleDestroy {
         warningsCount: summary.warnings.length,
       });
 
+      this.lastSync = {
+        at: new Date().toISOString(),
+        source,
+        event: meta.event ?? null,
+        npk: meta.npk ?? null,
+        canonicalUsersProcessed: summary.canonicalUsersProcessed,
+        inserted: summary.inserted,
+        updated: summary.updated,
+        deactivated: summary.deactivatedUserIds.length,
+      };
+
       return summary;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(`HR sync (${source}) failed: ${msg}`);
+      this.lastSync = {
+        at: new Date().toISOString(),
+        source,
+        event: meta.event ?? null,
+        npk: meta.npk ?? null,
+        canonicalUsersProcessed: 0,
+        inserted: 0,
+        updated: 0,
+        deactivated: 0,
+        error: msg,
+      };
+      throw err;
     } finally {
       this.syncing = false;
       if (redisLocked) {
@@ -160,8 +209,37 @@ export class HrSyncService implements OnModuleInit, OnModuleDestroy {
         });
 
     try {
+      const [schemaRows] = await conn.query<mysql.RowDataPacket[]>(
+        `SELECT TABLE_NAME, DATABASE() AS db_name
+         FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE()`,
+      );
+      const dbName =
+        (schemaRows[0]?.db_name as string | undefined) ??
+        (process.env.HR_MYSQL_DATABASE?.trim() || 'hr');
+      const existing = new Set(
+        schemaRows
+          .map((r) => String(r.TABLE_NAME ?? '').toLowerCase())
+          .filter(Boolean),
+      );
+      const missingRequired = ['users', 'employees'].filter(
+        (t) => !existing.has(t),
+      );
+      if (missingRequired.length > 0) {
+        throw new ServiceUnavailableException(
+          `HR MySQL database "${dbName}" is missing required table(s): ${missingRequired.join(', ')}`,
+        );
+      }
+
       const tables = new Map<string, HrSqlRow[]>();
       for (const tableName of HR_TRUTH_TABLE_NAMES) {
+        if (!existing.has(tableName.toLowerCase())) {
+          this.logger.warn(
+            `Optional HR table "${dbName}.${tableName}" not found; skipping`,
+          );
+          tables.set(tableName, []);
+          continue;
+        }
         const [rows] = await conn.query<mysql.RowDataPacket[]>(
           `SELECT * FROM \`${tableName}\``,
         );

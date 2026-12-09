@@ -22,6 +22,22 @@ export function getApiUrl(): string {
   return API_URL;
 }
 
+export function isSafeRedirectUrl(
+  raw: string | null | undefined,
+): raw is string {
+  if (!raw) return false;
+  if (/^\/(?!\/|\\)/.test(raw)) return true;
+  try {
+    const target = new URL(raw);
+    const apiOrigin = new URL(getApiUrl()).origin;
+    const browserOrigin =
+      typeof window !== "undefined" ? window.location.origin : apiOrigin;
+    return target.origin === apiOrigin || target.origin === browserOrigin;
+  } catch {
+    return false;
+  }
+}
+
 export type AccessLevel = "read" | "write" | "admin";
 
 export interface AccessDecision {

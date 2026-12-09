@@ -1,6 +1,9 @@
 import * as path from 'node:path';
 import { Pool } from 'pg';
+import { loadDotEnv } from '../env';
 import { importHrTruthDump } from './hr-truth-importer';
+
+loadDotEnv();
 
 async function main() {
   const args = process.argv.slice(2);

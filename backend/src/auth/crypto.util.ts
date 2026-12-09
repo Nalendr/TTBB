@@ -92,6 +92,27 @@ export function signRs256Jwt(
   return `${signingInput}.${sig}`;
 }
 
+export function constantTimeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+export function extractJwtKid(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[0]) return null;
+  try {
+    const header = JSON.parse(
+      Buffer.from(parts[0], 'base64url').toString('utf8'),
+    ) as { kid?: unknown };
+    return typeof header.kid === 'string' && header.kid.trim()
+      ? header.kid.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function verifyRs256Jwt<T extends Record<string, unknown>>(
   token: string,
   publicJwk: JsonWebKey,
@@ -102,6 +123,11 @@ export function verifyRs256Jwt<T extends Record<string, unknown>>(
   if (!headerB64 || !payloadB64 || !sigB64) return null;
 
   try {
+    const header = JSON.parse(
+      Buffer.from(headerB64, 'base64url').toString('utf8'),
+    ) as { alg?: unknown };
+    if (header.alg !== 'RS256') return null;
+
     const publicKey = createPublicKey({ key: publicJwk, format: 'jwk' });
     const ok = verify(
       'RSA-SHA256',
@@ -131,5 +157,5 @@ export function verifyS256Challenge(
   challenge: string,
 ): boolean {
   const computed = createHash('sha256').update(verifier).digest('base64url');
-  return computed === challenge;
+  return constantTimeEqual(computed, challenge);
 }

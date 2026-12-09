@@ -1,7 +1,18 @@
-import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  Query,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { extractCookie } from '../auth/auth.guard';
 import { SESSION_COOKIE } from '../auth/auth.service';
+import { constantTimeEqual } from '../auth/crypto.util';
 import { SsoService } from './sso.service';
 
 @Controller('sso')
@@ -66,22 +77,33 @@ export class SsoController {
     return this.ssoService.userinfo(req.headers.authorization);
   }
 
+  private assertInternalSecret(secret: string | undefined): void {
+    const expected = process.env.SSO_INTERNAL_SECRET?.trim();
+    if (expected && (!secret || !constantTimeEqual(secret.trim(), expected))) {
+      throw new UnauthorizedException('Invalid internal SSO secret');
+    }
+  }
+
   @Get('session-active')
   sessionActive(
+    @Headers('x-sso-internal-secret') internalSecret: string | undefined,
     @Query('sub') sub: string | undefined,
     @Query('handle') handle: string | undefined,
     @Query('client_id') clientId: string | undefined,
   ) {
+    this.assertInternalSecret(internalSecret);
     return this.ssoService.isSessionActive(sub, handle, clientId || 'qira');
   }
 
   @Get('user-policy')
   userPolicy(
+    @Headers('x-sso-internal-secret') internalSecret: string | undefined,
     @Query('user_id') userId: string | undefined,
     @Query('npk') npk: string | undefined,
     @Query('email') email: string | undefined,
     @Query('client_id') clientId: string | undefined,
   ) {
+    this.assertInternalSecret(internalSecret);
     return this.ssoService.evaluateUserPolicy({
       userId,
       npk,
