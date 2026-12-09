@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { loadDotEnv } from './config/env.loader';
 loadDotEnv();
 import { AppModule } from './app.module';
+import { NotFoundExceptionFilter } from './common/filters/not-found-exception.filter';
 import { appConfig } from './config/app.config';
 
 async function bootstrap() {
@@ -15,6 +16,7 @@ async function bootstrap() {
     next();
   });
   app.setGlobalPrefix('api');
+  app.useGlobalFilters(new NotFoundExceptionFilter());
 
   const rawOrigins = cfg.frontendUrl
     .split(',')
